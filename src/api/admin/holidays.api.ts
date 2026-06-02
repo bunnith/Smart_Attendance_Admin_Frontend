@@ -25,36 +25,26 @@ export interface HolidayFilters {
 
 export const holidayAPI = {
   // CRUD
-  getAll: (params?: HolidayFilters) =>
-    api.get('/admin/holidays', { params }),
+  getAll: (params?: HolidayFilters) => api.get('/admin/holidays', { params }),
 
-  create: (payload: Record<string, any>) =>
-    api.post('/admin/holidays', payload),
+  create: (payload: Record<string, any>) => api.post('/admin/holidays', payload),
 
-  getById: (id: number) =>
-    api.get(`/admin/holidays/${id}`),
+  getById: (id: number) => api.get(`/admin/holidays/${id}`),
 
-  update: (id: number, payload: Record<string, any>) =>
-    api.put(`/admin/holidays/${id}`, payload),
+  update: (id: number, payload: Record<string, any>) => api.put(`/admin/holidays/${id}`, payload),
 
-  delete: (id: number) =>
-    api.delete(`/admin/holidays/${id}`),
+  delete: (id: number) => api.delete(`/admin/holidays/${id}`),
 
   // SaaS Workflow
-  generate: (year: number) =>
-    api.post('/admin/holidays/generate', { year }),
+  generate: (year: number) => api.post('/admin/holidays/generate', { year }),
 
-  confirmYear: (year: number) =>
-    api.post('/admin/holidays/confirm-year', { year }),
+  confirmYear: (year: number) => api.post('/admin/holidays/confirm-year', { year }),
 
-  lockYear: (year: number) =>
-    api.post('/admin/holidays/lock-year', { year }),
+  lockYear: (year: number) => api.post('/admin/holidays/lock-year', { year }),
 
-  confirmOne: (id: number) =>
-    api.post(`/admin/holidays/${id}/confirm`),
+  confirmOne: (id: number) => api.post(`/admin/holidays/${id}/confirm`),
 
-  lockOne: (id: number) =>
-    api.post(`/admin/holidays/${id}/lock`),
+  lockOne: (id: number) => api.post(`/admin/holidays/${id}/lock`),
 
   unlockYear: (year: number) =>
     api.post('/admin/holidays/unlock-year', { year }),
@@ -63,11 +53,9 @@ export const holidayAPI = {
     api.post(`/admin/holidays/${id}/unlock`),
 
   // Utilities
-  getUpcoming: (months = 12) =>
-    api.get('/admin/holidays/upcoming', { params: { months } }),
+  getUpcoming: (months = 12) => api.get('/admin/holidays/upcoming', { params: { months } }),
 
-  checkDate: (date: string) =>
-    api.post('/admin/holidays/check', { date }),
+  checkDate: (date: string) => api.post('/admin/holidays/check', { date }),
 
   countPeriod: (params: { start_date: string; end_date: string; type?: string }) =>
     api.get('/admin/holidays/count-period', { params }),

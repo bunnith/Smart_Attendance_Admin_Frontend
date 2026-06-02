@@ -35,6 +35,11 @@ export interface Employee {
   profile_photo_path: string | null
   identity_card_photo_1: string | null
   identity_card_photo_2: string | null
+  // URL versions of image fields (full URLs from backend)
+  profile_photo_url: string | null
+  identity_card_photo_1_url: string | null
+  identity_card_photo_2_url: string | null
+  khqr_image_url: string | null
   bank_account_number: string | null
   bank_account_name: string | null
   bank_name: string | null
@@ -58,20 +63,20 @@ export interface EmployeeListParams {
 
 export const employeeAPI = {
   getAll: (params?: EmployeeListParams) =>
-    api.get('/admin/employees', { params }),
+    api.get('/admin/employees', { params: { ...params, _t: Date.now() } }),
 
   // Full create — sends multipart/form-data for photo uploads
-  createFull: (payload: FormData) =>
-    api.post('/admin/employees?mode=full', payload, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+  createFull: (payload: FormData) => api.post('/admin/employees?mode=full', payload),
 
-  // Quick create — plain JSON, creates employee with Important Information only
-  createQuick: (payload: Record<string, unknown>) =>
-    api.post('/admin/employees?mode=quick', payload),
+  // Quick create — accepts JSON or multipart (for profile photo)
+  createQuick: (payload: FormData | Record<string, unknown>) => {
+    if (payload instanceof FormData) {
+      return api.post('/admin/employees?mode=quick', payload)
+    }
+    return api.post('/admin/employees?mode=quick', payload)
+  },
 
-  getById: (id: number) =>
-    api.get(`/admin/employees/${id}`),
+  getById: (id: number) => api.get(`/admin/employees/${id}`, { params: { _t: Date.now() } }),
 
   // Update a specific section of an employee (important | general | payslip)
   // Falls back to the standard update endpoint when section routes are not available.
@@ -83,15 +88,11 @@ export const employeeAPI = {
     if (payload instanceof FormData) {
       payload.set('section', section)
       try {
-        return await api.post(`/admin/employees/${id}/section?_method=PATCH`, payload, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        })
+        return await api.post(`/admin/employees/${id}/section?_method=PATCH`, payload)
       } catch (err: unknown) {
         if ((err as { response?: { status?: number } })?.response?.status !== 404) throw err
         payload.delete('section')
-        return api.post(`/admin/employees/${id}?_method=PUT`, payload, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        })
+        return api.post(`/admin/employees/${id}?_method=PUT`, payload)
       }
     }
 
@@ -106,16 +107,14 @@ export const employeeAPI = {
   // Update — sends multipart/form-data to support photo re-upload
   update: (id: number, payload: FormData | Record<string, unknown>) => {
     if (payload instanceof FormData) {
-      return api.post(`/admin/employees/${id}?_method=PUT`, payload, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
+      return api.post(`/admin/employees/${id}?_method=PUT`, payload)
     }
     return api.put(`/admin/employees/${id}`, payload)
   },
 
-  delete: (id: number) =>
-    api.delete(`/admin/employees/${id}`),
+  delete: (id: number) => api.delete(`/admin/employees/${id}`),
 
-  resetDevice: (id: number) =>
-    api.post(`/admin/employees/${id}/reset-device`),
+  resetDevice: (id: number) => api.post(`/admin/employees/${id}/reset-device`),
+
+  generateLoginQr: (id: number) => api.post(`/admin/employees/${id}/generate-login-qr`),
 }

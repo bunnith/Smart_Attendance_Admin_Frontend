@@ -1,7 +1,18 @@
 <template>
   <div class="space-y-6">
-    <h2 class="text-xl font-bold">Dashboard</h2>
-
+    <div class="flex items-center justify-between">
+      <h2 class="text-xl font-bold">Dashboard</h2>
+      <span
+        class="flex items-center gap-1.5 text-xs font-medium"
+        :class="isConnected ? 'text-emerald-400' : 'text-amber-400'"
+      >
+        <span
+          class="w-2 h-2 rounded-full"
+          :class="isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"
+        ></span>
+        {{ isConnected ? 'Live' : 'Auto-refresh' }}
+      </span>
+    </div>
     <!-- Today Stats Row -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div
@@ -258,8 +269,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { attendanceAPI } from '@/api/admin/attendance.api'
+import { useAuthStore } from '@/stores/auth.store'
+import { startAttendanceRealtime } from '@/services/attendanceRealtime'
 
 const iconPresent =
   '<path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />'
@@ -314,6 +327,14 @@ const recentCheckins = ref<
   { id: number; name: string; department: string; time: string; status: string }[]
 >([])
 const pendingApprovals = ref<{ id: number; name: string; type: string; date: string }[]>([])
+const isConnected = ref(false)
+
+const authStore = useAuthStore()
+
+let stopRealtime: (() => void) | null = null
+let refreshTimer: ReturnType<typeof setTimeout> | null = null
+let loadingData = false
+let fallbackBusy = false
 
 function approveItem(id: number) {
   pendingApprovals.value = pendingApprovals.value.filter((i) => i.id !== id)
@@ -322,25 +343,83 @@ function rejectItem(id: number) {
   pendingApprovals.value = pendingApprovals.value.filter((i) => i.id !== id)
 }
 
-onMounted(async () => {
+async function loadDashboardData() {
+  if (loadingData) {
+    return
+  }
+
+  loadingData = true
   try {
     const res = await attendanceAPI.getTodayAll()
-    const data = res.data?.data || res.data || {}
-    if (data.today_presents !== undefined) todayStats.value[0].value = data.today_presents
-    if (data.today_lates !== undefined) todayStats.value[1].value = data.today_lates
-    if (data.today_leaves !== undefined) todayStats.value[2].value = data.today_leaves
-    if (data.today_overtimes !== undefined) todayStats.value[3].value = data.today_overtimes
-    if (data.total_presents !== undefined) totalStats.value[0].value = data.total_presents
-    if (data.total_lates !== undefined) totalStats.value[1].value = data.total_lates
-    if (data.total_early_leaves !== undefined) totalStats.value[2].value = data.total_early_leaves
-    if (data.total_overtimes !== undefined) totalStats.value[3].value = data.total_overtimes
-    if (data.total_absents !== undefined) extraStats.value[3].value = data.total_absents
-    if (data.overtime_by_employee) overtimeByEmployee.value = data.overtime_by_employee
-    if (data.overtime_by_department) overtimeByDept.value = data.overtime_by_department
-    if (data.recent_checkins) recentCheckins.value = data.recent_checkins
-    if (data.pending_approvals) pendingApprovals.value = data.pending_approvals
+    const data = res.data?.data ?? res.data ?? {}
+    const s = data.summary ?? {}
+
+    if (s.present !== undefined && todayStats.value[0]) todayStats.value[0].value = s.present
+    if (s.late !== undefined && todayStats.value[1]) todayStats.value[1].value = s.late
+
+    if (totalStats.value[0]) totalStats.value[0].value = data.total_presents ?? 0
+    if (totalStats.value[1]) totalStats.value[1].value = data.total_lates ?? 0
+    if (totalStats.value[2]) totalStats.value[2].value = data.total_early_leaves ?? 0
+    if (totalStats.value[3]) totalStats.value[3].value = data.total_overtimes ?? 0
+
+    if (extraStats.value[0]) extraStats.value[0].value = data.total_lates ?? 0
+    if (extraStats.value[1]) extraStats.value[1].value = data.today_overtimes ?? 0
+    if (extraStats.value[2]) extraStats.value[2].value = data.total_overtimes ?? 0
+    if (extraStats.value[3]) extraStats.value[3].value = data.total_absents ?? 0
+
+    overtimeByEmployee.value = data.overtime_by_employee ?? []
+    overtimeByDept.value = data.overtime_by_department ?? []
+    recentCheckins.value = data.recent_checkins ?? []
+    pendingApprovals.value = data.pending_approvals ?? []
   } catch {
-    // API not available yet - show empty state
+    // keep previous data on transient errors
+  } finally {
+    loadingData = false
+  }
+}
+
+function queueReload() {
+  if (refreshTimer) {
+    clearTimeout(refreshTimer)
+  }
+
+  refreshTimer = setTimeout(() => {
+    void loadDashboardData()
+  }, 250)
+}
+
+onMounted(async () => {
+  await loadDashboardData()
+
+  stopRealtime = startAttendanceRealtime({
+    companyId: authStore.user?.company_id,
+    onCheckIn: queueReload,
+    onCheckOut: queueReload,
+    onFallbackTick: async () => {
+      if (fallbackBusy) {
+        return
+      }
+
+      fallbackBusy = true
+      try {
+        await loadDashboardData()
+      } finally {
+        fallbackBusy = false
+      }
+    },
+    onConnectionChange: (connected) => {
+      isConnected.value = connected
+    },
+  })
+})
+
+onUnmounted(() => {
+  stopRealtime?.()
+  stopRealtime = null
+
+  if (refreshTimer) {
+    clearTimeout(refreshTimer)
+    refreshTimer = null
   }
 })
 </script>

@@ -164,7 +164,17 @@ async function generateReport() {
 
     // Populate the per-employee table
     if (Array.isArray(data?.data)) {
-      reportData.value = data.data
+      reportData.value = data.data.map((r: any) => ({
+        id: r.id ?? r.user_id,
+        name: r.name ?? r.employee_name,
+        department: r.department ?? null,
+        present: r.present_days ?? r.present ?? 0,
+        absent: r.absent_days ?? r.absent ?? 0,
+        late: r.late_count ?? r.late ?? 0,
+        avgHours: r.avg_hours ?? r.avgHours ?? 0,
+        overtime: r.overtime_hours ?? r.overtime ?? 0,
+        leaves: r.leaves_taken ?? r.leaves ?? 0,
+      }))
     }
 
     // Populate summary cards from res.data.summary

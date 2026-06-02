@@ -9,4 +9,6 @@ export const liveAPI = {
     api.get('/admin/live/feed', { params: { limit } }),
   getInsights: (params?: Record<string, any>) =>
     api.get('/admin/insights', { params }),
+  getDashboardSummary: () =>
+    api.get('/admin/dashboard/summary'),
 }

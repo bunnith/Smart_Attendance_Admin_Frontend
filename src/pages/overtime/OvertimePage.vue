@@ -70,9 +70,9 @@
               class="border-b border-white/5 hover:bg-white/5 transition"
             >
               <td class="p-4 font-medium">{{ rec.user?.name ?? `User #${rec.user_id}` }}</td>
-              <td class="p-4">{{ rec.date }}</td>
-              <td class="p-4">{{ rec.start_time }}</td>
-              <td class="p-4">{{ rec.end_time }}</td>
+              <td class="p-4">{{ formatDate(rec.date) }}</td>
+              <td class="p-4">{{ formatTime(rec.start_time) }}</td>
+              <td class="p-4">{{ formatTime(rec.end_time) }}</td>
               <td class="p-4 max-w-[150px] truncate">{{ rec.notes || '—' }}</td>
               <td class="p-4">
                 <div class="flex gap-2">
@@ -123,9 +123,9 @@
               class="border-b border-white/5 hover:bg-white/5 transition"
             >
               <td class="p-4 font-medium">{{ rec.user?.name ?? `User #${rec.user_id}` }}</td>
-              <td class="p-4">{{ rec.date }}</td>
-              <td class="p-4">{{ rec.start_time }}</td>
-              <td class="p-4">{{ rec.end_time }}</td>
+              <td class="p-4">{{ formatDate(rec.date) }}</td>
+              <td class="p-4">{{ formatTime(rec.start_time) }}</td>
+              <td class="p-4">{{ formatTime(rec.end_time) }}</td>
               <td class="p-4 max-w-[150px] truncate">{{ rec.notes || '—' }}</td>
             </tr>
           </tbody>
@@ -273,6 +273,39 @@ const assignForm = reactive({
   end_time: '',
   notes: '',
 })
+
+function formatDate(dateString: string) {
+  if (!dateString) return '—'
+  try {
+    const date = new Date(dateString)
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
+  } catch {
+    return dateString
+  }
+}
+
+function formatTime(timeString: string) {
+  if (!timeString) return '—'
+  // If it's a full datetime string, extract just the time part
+  if (timeString.includes('T')) {
+    try {
+      const date = new Date(timeString)
+      return date.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      })
+    } catch {
+      return timeString
+    }
+  }
+  // If it's already in HH:MM format, just return it
+  return timeString
+}
 
 function openAssignModal() {
   Object.assign(assignForm, { user_id: null, date: '', start_time: '', end_time: '', notes: '' })

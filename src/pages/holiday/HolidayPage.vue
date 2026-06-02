@@ -86,12 +86,20 @@
           >
             🔓 Request Unlock
           </button>
-          <span
-            v-if="pendingUnlockRequest"
-            class="px-4 py-1.5 rounded-lg bg-yellow-600/30 text-yellow-300 text-xs font-medium"
-          >
-            ⏳ Unlock Pending Review
-          </span>
+          <div v-if="pendingUnlockRequest" class="flex items-center gap-2">
+            <span
+              class="px-4 py-1.5 rounded-lg bg-yellow-600/30 text-yellow-300 text-xs font-medium"
+            >
+              ⏳ Unlock Pending Review
+            </span>
+            <button
+              @click="cancelUnlockRequest"
+              class="px-3 py-1.5 rounded-lg bg-red-600/30 hover:bg-red-600/50 text-red-300 text-xs font-medium transition"
+              title="Cancel this unlock request"
+            >
+              ✕ Cancel
+            </button>
+          </div>
           <span
             v-if="approvedUnlockRequest"
             class="px-4 py-1.5 rounded-lg bg-green-600/30 text-green-300 text-xs font-medium"
@@ -801,8 +809,21 @@ async function submitUnlockRequest() {
     showUnlockRequestModal.value = false
     unlockForm.reason = ''
     await loadUnlockRequests()
+  } catch (err: unknown) {
+    const error = err as { response?: { data?: { message?: string } } }
+    const message = error.response?.data?.message || 'Failed to submit unlock request'
+    alert(message)
+  }
+}
+
+async function cancelUnlockRequest() {
+  if (!pendingUnlockRequest.value) return
+  if (!confirm('Are you sure you want to cancel this unlock request?')) return
+  try {
+    await unlockRequestAPI.cancel(pendingUnlockRequest.value.id)
+    await loadUnlockRequests()
   } catch {
-    /* handled */
+    alert('Failed to cancel unlock request')
   }
 }
 

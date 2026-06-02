@@ -1,70 +1,144 @@
 import api from '@/api/axios'
 
-export const settingsApi = {
-  // API key
-  getApiKey: () => api.get('/settings/api-key'),
-  saveApiKey: (payload: { google_fonts_api_key: string }) => api.put('/settings/api-key', payload),
-  testApiKey: (payload: { google_fonts_api_key?: string }) =>
-    api.post('/settings/api-key/test', payload),
+// ─── Types ────────────────────────────────────────────────────────────────
 
-  // Theme
-  getTheme: () => api.get('/settings/theme'),
-  saveTheme: (payload: Record<string, string | number>) => api.put('/settings/theme', payload),
-  resetThemeStyle: (payload: { glass_style: string }) =>
-    api.post('/settings/theme/reset-style', payload),
+export interface SystemSetting {
+  key: string
+  value: string | number | boolean | null
+  type: 'boolean' | 'integer' | 'string' | 'encrypted' | 'json'
+  label?: string
+  description?: string
+}
 
-  // Auth style
-  getAuthStyle: () => api.get('/settings/auth-style'),
-  saveAuthStyle: (payload: Record<string, string | number | null>) =>
-    api.put('/settings/auth-style', payload),
-  resetAuthStyle: () => api.post('/settings/auth-style/reset'),
+// Backend returns settings grouped by their 'group' column:
+// { "general": [{ key, value, type, label, description }, ...], "mail": [...] }
+export type GroupedSettings = Record<string, SystemSetting[]>
 
-  // Branding
-  getBranding: () => api.get('/settings/branding'),
-  saveBranding: (payload: Record<string, string | boolean | null>) =>
-    api.post('/settings/branding', payload),
+export interface MailSettings {
+  mail_driver: 'smtp' | 'mailgun' | 'ses' | 'log'
+  mail_host?: string
+  mail_port?: number
+  mail_username?: string
+  mail_password?: string
+  mail_from_address?: string
+  mail_from_name?: string
+  mail_encryption?: 'tls' | 'ssl' | null
+}
 
-  // CAPTCHA
-  getCaptcha: () => api.get('/settings/captcha'),
-  saveCaptcha: (payload: Record<string, string | boolean | null>) => api.put('/settings/captcha', payload),
+export interface AttendanceDefaults {
+  default_grace_minutes: number
+  default_late_minutes: number
+  default_timezone: string
+  default_work_hours?: number
+  default_check_in_time?: string
+  default_check_out_time?: string
+}
 
-  // Custom theme
-  getCustomTheme: () => api.get('/settings/custom-theme'),
-  saveCustomTheme: (payload: Record<string, string | boolean>) =>
-    api.put('/settings/custom-theme', payload),
-  resetCustomTheme: () => api.post('/settings/custom-theme/reset'),
+export interface SecuritySettings {
+  max_login_attempts: number
+  login_lockout_minutes: number
+  session_timeout_minutes: number
+  enforce_2fa_admins: boolean
+  password_min_length: number
+}
 
-  // Fonts
-  getFonts: () => api.get('/settings/fonts'),
-  searchFonts: (q: string, limit = 20) => api.get('/settings/fonts/search', { params: { q, limit } }),
-  saveFont: (payload: { font: string }) => api.put('/settings/fonts', payload),
-  refreshFontCache: () => api.post('/settings/fonts/refresh-cache'),
+export interface MaintenanceStatus {
+  maintenance_mode: boolean
+  maintenance_message: string
+  maintenance_scope: 'all' | 'selected'
+  maintenance_companies: number[]
+  maintenance_start: string | null
+  maintenance_end: string | null
+  is_pre_warning: boolean
+  is_graceful: boolean
+  warning_minutes: number
+  graceful_duration: number
+}
 
-  // Footer
-  getFooter: () => api.get('/settings/footer'),
-  saveFooter: (payload: Record<string, string | boolean | unknown[]>) => api.put('/settings/footer', payload),
-  getFooterPlatforms: () => api.get('/settings/footer/platforms'),
+export interface EnableMaintenancePayload {
+  message: string
+  scope: 'all' | 'selected'
+  companies?: number[]
+  start_at?: string | null
+  end_at?: string | null
+  warning_minutes?: number
+  graceful_duration?: number
+}
 
-  // Sidebar
-  getSidebar: () => api.get('/settings/sidebar'),
-  saveSidebar: (payload: Record<string, number>) => api.put('/settings/sidebar', payload),
-  resetSidebar: () => api.post('/settings/sidebar/reset'),
+// ─── Plan Management Types ────────────────────────────────────────────────
 
-  // SMTP
-  getSmtp: () => api.get('/settings/smtp'),
-  saveSmtp: (payload: Record<string, string | number | boolean | null>) => api.put('/settings/smtp', payload),
-  sendTestEmail: (payload: { test_email: string }) => api.post('/settings/smtp/test-email', payload),
+export interface PlanFeatureMatrix {
+  max_employees: number
+  max_locations: number
+  max_departments: number
+  payroll: boolean
+  performance: boolean
+  gps_wifi: boolean
+  qr_attendance: boolean
+  auto_geofence: boolean
+  overtime_management: boolean
+  leave_management: boolean
+  reports_export: boolean
+  api_rate_limit: number
+  custom_branding: boolean
+  priority_support: boolean
+  [key: string]: number | boolean
+}
 
-  // Timezone
-  getTimezone: () => api.get('/settings/timezone'),
-  saveTimezone: (payload: { timezone: string }) => api.put('/settings/timezone', payload),
-  listTimezones: (search?: string) => api.get('/settings/timezone/list', { params: { search } }),
+export type PlanTier = 'free' | 'pro' | 'enterprise'
 
-  // Broadcast notifications
-  getNotifications: (page = 1) => api.get('/settings/notifications', { params: { page } }),
-  sendNotification: (payload: { title: string; message: string; target_role: string }) =>
-    api.post('/settings/notifications', payload),
-  deleteNotification: (id: number) => api.delete(`/settings/notifications/${id}`),
-  getAllowedTargets: () => api.get('/settings/notifications/allowed-targets'),
+export interface PlanWithStats {
+  plan: PlanTier
+  features: PlanFeatureMatrix
+  company_count: number
+  is_default: boolean
+}
+
+// ─── API ──────────────────────────────────────────────────────────────────
+
+export const settingsAPI = {
+  // Returns grouped object: { group: [{ key, value, type, label }] }
+  list: () =>
+    api.get<GroupedSettings>('/superadmin/settings'),
+
+  update: (settings: Record<string, unknown>) =>
+    api.put<{ message: string }>('/superadmin/settings', { settings }),
+
+  updateAttendanceDefaults: (payload: AttendanceDefaults) =>
+    api.put<{ message: string }>('/superadmin/settings/attendance-defaults', payload),
+
+  updateSecuritySettings: (payload: SecuritySettings) =>
+    api.put<{ message: string }>('/superadmin/settings/security', payload),
+
+  updateMailSettings: (payload: MailSettings) =>
+    api.put<{ message: string }>('/superadmin/settings/mail', payload),
+
+  testMailSettings: (to: string) =>
+    api.post<{ message: string; config_used?: object }>('/superadmin/settings/mail/test', { to }),
+
+  enableMaintenance: (payload: EnableMaintenancePayload) =>
+    api.post<{ message: string; data: MaintenanceStatus }>('/superadmin/settings/maintenance/enable', payload),
+
+  disableMaintenance: () =>
+    api.post<{ message: string }>('/superadmin/settings/maintenance/disable'),
+
+  maintenanceStatus: () =>
+    api.get<MaintenanceStatus>('/superadmin/settings/maintenance/status'),
+
+  clearCache: () =>
+    api.post<{ message: string }>('/superadmin/settings/cache/clear'),
+}
+
+// ─── Plan Management API ──────────────────────────────────────────────────
+
+export const plansAPI = {
+  list: () =>
+    api.get<{ plans: PlanWithStats[] }>('/superadmin/plans'),
+
+  update: (plan: PlanTier, features: Partial<PlanFeatureMatrix>) =>
+    api.put<{ message: string }>(`/superadmin/plans/${plan}`, { features }),
+
+  resetToDefaults: (plan: PlanTier) =>
+    api.post<{ message: string }>(`/superadmin/plans/${plan}/reset`),
 }
 

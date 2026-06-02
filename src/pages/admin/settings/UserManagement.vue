@@ -50,15 +50,6 @@
         />
       </div>
       <select
-        v-model="roleFilter"
-        class="px-3 py-2.5 rounded-xl bg-white/10 border border-white/20 text-inherit text-sm outline-none appearance-none"
-      >
-        <option value="" class="bg-gray-900">All Roles</option>
-        <option value="user" class="bg-gray-900">User</option>
-        <option value="admin" class="bg-gray-900">Admin</option>
-        <option value="super_admin" class="bg-gray-900">Super Admin</option>
-      </select>
-      <select
         v-model="verifiedFilter"
         class="px-3 py-2.5 rounded-xl bg-white/10 border border-white/20 text-inherit text-sm outline-none appearance-none"
       >
@@ -66,6 +57,14 @@
         <option value="verified" class="bg-gray-900">Verified</option>
         <option value="unverified" class="bg-gray-900">Unverified</option>
       </select>
+    </div>
+
+    <!-- Error message -->
+    <div
+      v-if="error"
+      class="mb-4 p-3 rounded-xl bg-red-500/20 border border-red-500/30 text-red-300 text-sm"
+    >
+      {{ error }}
     </div>
 
     <!-- Table -->
@@ -93,123 +92,133 @@
           </tr>
         </thead>
         <tbody>
-          <tr
-            v-for="user in filteredUsers"
-            :key="user.id"
-            class="border-b border-white/5 hover:bg-white/5 transition"
-          >
-            <td class="p-3">
-              <div class="flex items-center gap-3">
-                <div
-                  class="w-8 h-8 rounded-full bg-gradient-to-br from-sky-500 to-indigo-500 flex items-center justify-center text-white text-xs font-bold"
-                >
-                  {{ user.name.charAt(0).toUpperCase() }}
-                </div>
-                <span class="font-medium">{{ user.name }}</span>
-              </div>
-            </td>
-            <td class="p-3 opacity-70">{{ user.email }}</td>
-            <td class="p-3">
-              <span
-                v-if="user.role === 'admin'"
-                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-medium"
-              >
-                <svg
-                  class="w-3 h-3"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke-width="2"
-                  stroke="currentColor"
-                >
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"
-                  />
-                </svg>
-                Admin
-              </span>
-              <span
-                v-else-if="user.role === 'super_admin'"
-                class="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-medium"
-                >Super Admin</span
-              >
-              <span
-                v-else
-                class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-xs font-medium"
-                >User</span
-              >
-            </td>
-            <td class="p-3 text-center">
-              <button
-                @click="toggleVerified(user)"
-                :class="user.email_verified ? 'text-emerald-400' : 'text-red-400'"
-                class="text-xs font-medium"
-              >
-                {{ user.email_verified ? 'Verified' : 'Unverified' }}
-              </button>
-            </td>
-            <td class="p-3 text-center">
-              <span
-                :class="user.two_factor ? 'text-emerald-400' : 'text-white/30'"
-                class="text-xs font-medium"
-              >
-                {{ user.two_factor ? 'On' : 'Off' }}
-              </span>
-            </td>
-            <td class="p-3 opacity-60 text-xs">
-              {{ new Date(user.created_at).toLocaleDateString() }}
-            </td>
-            <td class="p-3 text-right">
-              <div class="flex items-center justify-end gap-1">
-                <button
-                  @click="openEditModal(user)"
-                  class="p-1.5 rounded-lg hover:bg-white/10 transition"
-                  title="Edit"
-                >
-                  <svg
-                    class="w-4 h-4 opacity-60"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke-width="2"
-                    stroke="currentColor"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"
-                    />
-                  </svg>
-                </button>
-                <button
-                  @click="confirmDelete(user)"
-                  class="p-1.5 rounded-lg hover:bg-red-500/20 transition"
-                  title="Delete"
-                >
-                  <svg
-                    class="w-4 h-4 text-red-400 opacity-60"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke-width="2"
-                    stroke="currentColor"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
-                    />
-                  </svg>
-                </button>
-              </div>
-            </td>
+          <tr v-if="loading" class="border-b border-white/5">
+            <td colspan="7" class="p-8 text-center opacity-60">Loading...</td>
           </tr>
+          <template v-else>
+            <tr
+              v-for="user in filteredUsers"
+              :key="user.id"
+              class="border-b border-white/5 hover:bg-white/5 transition"
+            >
+              <td class="p-3">
+                <div class="flex items-center gap-3">
+                  <div
+                    class="w-8 h-8 rounded-full bg-gradient-to-br from-sky-500 to-indigo-500 flex items-center justify-center text-white text-xs font-bold"
+                  >
+                    {{ user.name.charAt(0).toUpperCase() }}
+                  </div>
+                  <span class="font-medium">{{ user.name }}</span>
+                </div>
+              </td>
+              <td class="p-3 opacity-70">{{ user.email }}</td>
+              <td class="p-3">
+                <span
+                  v-if="user.role === 'admin'"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-medium"
+                >
+                  <svg
+                    class="w-3 h-3"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke-width="2"
+                    stroke="currentColor"
+                  >
+                    <path
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"
+                    />
+                  </svg>
+                  Admin
+                </span>
+                <span
+                  v-else-if="user.role === 'super_admin'"
+                  class="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-medium"
+                  >Super Admin</span
+                >
+                <span
+                  v-else-if="user.role === 'employee'"
+                  class="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-xs font-medium"
+                  >Employee</span
+                >
+                <span
+                  v-else
+                  class="px-2 py-0.5 rounded-full bg-gray-500/20 text-gray-300 text-xs font-medium"
+                  >{{ user.role }}</span
+                >
+              </td>
+              <td class="p-3 text-center">
+                <button
+                  @click="toggleVerified(user)"
+                  :class="user.email_verified_at ? 'text-emerald-400' : 'text-red-400'"
+                  class="text-xs font-medium"
+                >
+                  {{ user.email_verified_at ? 'Verified' : 'Unverified' }}
+                </button>
+              </td>
+              <td class="p-3 text-center">
+                <span
+                  :class="user.two_factor_enabled ? 'text-emerald-400' : 'text-white/30'"
+                  class="text-xs font-medium"
+                >
+                  {{ user.two_factor_enabled ? 'On' : 'Off' }}
+                </span>
+              </td>
+              <td class="p-3 opacity-60 text-xs">
+                {{ new Date(user.created_at).toLocaleDateString() }}
+              </td>
+              <td class="p-3 text-right">
+                <div class="flex items-center justify-end gap-1">
+                  <button
+                    @click="openEditModal(user)"
+                    class="p-1.5 rounded-lg hover:bg-white/10 transition"
+                    title="Edit"
+                  >
+                    <svg
+                      class="w-4 h-4 opacity-60"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke-width="2"
+                      stroke="currentColor"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"
+                      />
+                    </svg>
+                  </button>
+                  <button
+                    @click="confirmDelete(user)"
+                    class="p-1.5 rounded-lg hover:bg-red-500/20 transition"
+                    title="Delete"
+                  >
+                    <svg
+                      class="w-4 h-4 text-red-400 opacity-60"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke-width="2"
+                      stroke="currentColor"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"
+                      />
+                    </svg>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </template>
         </tbody>
       </table>
     </div>
 
     <!-- Empty State -->
     <div
-      v-if="!filteredUsers.length"
+      v-if="!loading && !filteredUsers.length"
       class="flex flex-col items-center justify-center py-12 opacity-40"
     >
       <svg
@@ -230,16 +239,30 @@
 
     <!-- Pagination -->
     <div v-if="totalPages > 1" class="flex items-center justify-between mt-4">
-      <span class="text-xs opacity-40">Page {{ currentPage }} of {{ totalPages }}</span>
+      <span class="text-xs opacity-40">Page {{ currentPage }} of {{ totalPages }} ({{ total }} total)</span>
       <div class="flex gap-1">
+        <button
+          @click="goToPage(currentPage - 1)"
+          :disabled="currentPage === 1"
+          class="w-8 h-8 rounded-lg text-xs font-medium transition bg-white/10 hover:bg-white/20 disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          &lt;
+        </button>
         <button
           v-for="p in totalPages"
           :key="p"
-          @click="currentPage = p"
+          @click="goToPage(p)"
           :class="p === currentPage ? 'bg-sky-600 text-white' : 'bg-white/10 hover:bg-white/20'"
           class="w-8 h-8 rounded-lg text-xs font-medium transition"
         >
           {{ p }}
+        </button>
+        <button
+          @click="goToPage(currentPage + 1)"
+          :disabled="currentPage === totalPages"
+          class="w-8 h-8 rounded-lg text-xs font-medium transition bg-white/10 hover:bg-white/20 disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          &gt;
         </button>
       </div>
     </div>
@@ -269,25 +292,33 @@
                 class="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-inherit outline-none text-sm"
               />
             </div>
-            <div v-if="!modalUser.id">
-              <label class="block text-xs font-medium mb-1 opacity-60">Password</label>
+            <div>
+              <label class="block text-xs font-medium mb-1 opacity-60">
+                Password {{ modalUser.id ? '(leave blank to keep current)' : '' }}
+              </label>
               <input
                 v-model="modalUser.password"
                 type="password"
-                required
+                :required="!modalUser.id"
                 class="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-inherit outline-none text-sm"
               />
             </div>
             <div>
-              <label class="block text-xs font-medium mb-1 opacity-60">Role</label>
-              <select
-                v-model="modalUser.role"
-                class="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-inherit outline-none text-sm appearance-none"
-              >
-                <option value="user" class="bg-gray-900">User</option>
-                <option value="admin" class="bg-gray-900">Admin</option>
-                <option value="super_admin" class="bg-gray-900">Super Admin</option>
-              </select>
+              <label class="block text-xs font-medium mb-1 opacity-60">Phone</label>
+              <input
+                v-model="modalUser.phone"
+                type="text"
+                class="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-inherit outline-none text-sm"
+              />
+            </div>
+            <div class="flex items-center gap-3">
+              <input
+                type="checkbox"
+                v-model="modalUser.is_active"
+                id="is_active"
+                class="w-4 h-4 rounded border-white/30 bg-white/10"
+              />
+              <label for="is_active" class="text-sm">Active</label>
             </div>
             <div class="flex justify-end gap-3 pt-2">
               <button
@@ -299,8 +330,24 @@
               </button>
               <button
                 type="submit"
-                class="px-6 py-2.5 rounded-xl bg-sky-600 text-white font-medium hover:bg-sky-500 transition shadow-lg"
+                :disabled="saving"
+                class="px-6 py-2.5 rounded-xl bg-sky-600 text-white font-medium hover:bg-sky-500 transition shadow-lg disabled:opacity-50 flex items-center gap-2"
               >
+                <svg v-if="saving" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                  <circle
+                    class="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    stroke-width="4"
+                  />
+                  <path
+                    class="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                  />
+                </svg>
                 Save
               </button>
             </div>
@@ -360,96 +407,198 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
+import { settingsApi } from '@/api/settings.api'
 
 interface User {
   id: number
   name: string
   email: string
   role: string
-  email_verified: boolean
-  two_factor: boolean
+  email_verified_at: string | null
+  two_factor_enabled?: boolean
   created_at: string
-  password?: string
+  is_active: boolean
+  phone?: string
+  department_id?: number
+  company_id?: number
+  company?: { id: number; name: string }
+  department?: { id: number; name: string }
+}
+
+interface PaginatedResponse {
+  data: User[]
+  current_page: number
+  last_page: number
+  total: number
 }
 
 const search = ref('')
-const roleFilter = ref('')
-const verifiedFilter = ref('')
-const sortField = ref<'email' | 'created_at'>('created_at')
+const verifiedFilter = ref<'' | 'verified' | 'unverified'>('')
+const sortField = ref<'email' | 'created_at' | 'name'>('created_at')
 const sortDir = ref<'asc' | 'desc'>('desc')
 const currentPage = ref(1)
-const perPage = 10
+const lastPage = ref(1)
+const total = ref(0)
 const users = ref<User[]>([])
-const modalUser = ref<Partial<User> | null>(null)
+const modalUser = ref<Partial<User & { password?: string }> | null>(null)
 const deletingUser = ref<User | null>(null)
+const loading = ref(false)
+const saving = ref(false)
+const error = ref('')
 
-function toggleSort(field: 'email' | 'created_at') {
+// Debounce search
+let searchTimeout: ReturnType<typeof setTimeout> | null = null
+
+function toggleSort(field: 'email' | 'created_at' | 'name') {
   if (sortField.value === field) sortDir.value = sortDir.value === 'asc' ? 'desc' : 'asc'
   else {
     sortField.value = field
     sortDir.value = 'asc'
   }
+  fetchUsers()
 }
 
-const filteredUsers = computed(() => {
-  let list = [...users.value]
-  if (search.value) {
-    const q = search.value.toLowerCase()
-    list = list.filter((u) => u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+// Note: The backend filters by role hierarchy (super_admin sees admins, admin sees employees)
+// so we don't need a roleFilter here - the backend enforces it automatically
+const filteredUsers = computed(() => users.value)
+
+const totalPages = computed(() => lastPage.value)
+
+async function fetchUsers(page = 1) {
+  loading.value = true
+  error.value = ''
+  try {
+    const res = await settingsApi.getUsers({
+      page,
+      search: search.value || undefined,
+      verified: verifiedFilter.value || undefined,
+      sort_by: sortField.value,
+      sort_dir: sortDir.value,
+    })
+    const data = res.data as PaginatedResponse
+    users.value = data.data
+    currentPage.value = data.current_page
+    lastPage.value = data.last_page
+    total.value = data.total
+  } catch (e: any) {
+    error.value = e.response?.data?.message || 'Failed to load users'
+    console.error('Failed to fetch users:', e)
+  } finally {
+    loading.value = false
   }
-  if (roleFilter.value) list = list.filter((u) => u.role === roleFilter.value)
-  if (verifiedFilter.value)
-    list = list.filter((u) =>
-      verifiedFilter.value === 'verified' ? u.email_verified : !u.email_verified,
-    )
-  list.sort((a, b) => {
-    const aVal = (a as any)[sortField.value]
-    const bVal = (b as any)[sortField.value]
-    const cmp = aVal < bVal ? -1 : aVal > bVal ? 1 : 0
-    return sortDir.value === 'asc' ? cmp : -cmp
-  })
-  const start = (currentPage.value - 1) * perPage
-  return list.slice(start, start + perPage)
-})
-
-const totalPages = computed(() => Math.max(1, Math.ceil(users.value.length / perPage)))
-
-function toggleVerified(user: User) {
-  user.email_verified = !user.email_verified
 }
+
+async function toggleVerified(user: User) {
+  try {
+    if (user.email_verified_at) {
+      await settingsApi.unverifyUserEmail(user.id)
+      user.email_verified_at = null
+    } else {
+      await settingsApi.verifyUserEmail(user.id)
+      user.email_verified_at = new Date().toISOString()
+    }
+  } catch (e: any) {
+    error.value = e.response?.data?.message || 'Failed to update email verification'
+    console.error('Failed to toggle verification:', e)
+  }
+}
+
 function openCreateModal() {
-  modalUser.value = { name: '', email: '', password: '', role: 'user' }
+  modalUser.value = { name: '', email: '', password: '', is_active: true }
 }
+
 function openEditModal(user: User) {
-  modalUser.value = { ...user }
+  modalUser.value = { ...user, password: '' }
 }
+
 function confirmDelete(user: User) {
   deletingUser.value = user
 }
 
-function saveUser() {
+async function saveUser() {
   if (!modalUser.value) return
-  if (modalUser.value.id) {
-    const idx = users.value.findIndex((u) => u.id === modalUser.value!.id)
-    if (idx >= 0) Object.assign(users.value[idx], modalUser.value)
-  } else {
-    users.value.push({
-      id: Date.now(),
-      name: modalUser.value.name!,
-      email: modalUser.value.email!,
-      role: modalUser.value.role || 'user',
-      email_verified: false,
-      two_factor: false,
-      created_at: new Date().toISOString(),
-    })
+  saving.value = true
+  error.value = ''
+  try {
+    if (modalUser.value.id) {
+      // Update existing user
+      const payload: {
+        name: string
+        email: string
+        password?: string
+        phone?: string
+        department_id?: number
+        is_active?: boolean
+      } = {
+        name: modalUser.value.name!,
+        email: modalUser.value.email!,
+        phone: modalUser.value.phone,
+        department_id: modalUser.value.department_id,
+        is_active: modalUser.value.is_active,
+      }
+      if (modalUser.value.password) {
+        payload.password = modalUser.value.password
+      }
+      await settingsApi.updateUser(modalUser.value.id, payload)
+    } else {
+      // Create new user
+      await settingsApi.createUser({
+        name: modalUser.value.name!,
+        email: modalUser.value.email!,
+        password: modalUser.value.password!,
+        phone: modalUser.value.phone,
+        department_id: modalUser.value.department_id,
+        company_id: modalUser.value.company_id,
+        is_active: modalUser.value.is_active ?? true,
+      })
+    }
+    modalUser.value = null
+    await fetchUsers(currentPage.value)
+  } catch (e: any) {
+    error.value = e.response?.data?.message || 'Failed to save user'
+    console.error('Failed to save user:', e)
+  } finally {
+    saving.value = false
   }
-  modalUser.value = null
 }
 
-function deleteUser() {
+async function deleteUser() {
   if (!deletingUser.value) return
-  users.value = users.value.filter((u) => u.id !== deletingUser.value!.id)
-  deletingUser.value = null
+  saving.value = true
+  error.value = ''
+  try {
+    await settingsApi.deleteUser(deletingUser.value.id)
+    deletingUser.value = null
+    await fetchUsers(currentPage.value)
+  } catch (e: any) {
+    error.value = e.response?.data?.message || 'Failed to delete user'
+    console.error('Failed to delete user:', e)
+  } finally {
+    saving.value = false
+  }
 }
+
+function goToPage(page: number) {
+  if (page >= 1 && page <= lastPage.value) {
+    fetchUsers(page)
+  }
+}
+
+// Watch search with debounce
+watch(search, () => {
+  if (searchTimeout) clearTimeout(searchTimeout)
+  searchTimeout = setTimeout(() => {
+    fetchUsers(1)
+  }, 300)
+})
+
+// Watch verified filter
+watch(verifiedFilter, () => {
+  fetchUsers(1)
+})
+
+onMounted(() => {
+  fetchUsers()
+})
 </script>

@@ -85,8 +85,8 @@
                   >{{ leave.type }}</span
                 >
               </td>
-              <td class="p-4">{{ leave.start_date }}</td>
-              <td class="p-4">{{ leave.end_date }}</td>
+              <td class="p-4">{{ formatDate(leave.start_date) }}</td>
+              <td class="p-4">{{ formatDate(leave.end_date) }}</td>
               <td class="p-4 max-w-[200px] truncate">{{ leave.reason }}</td>
               <td class="p-4">
                 <span
@@ -191,6 +191,20 @@ const filtered = computed(() =>
     return matchSearch && matchStatus && matchType
   }),
 )
+
+function formatDate(dateString: string) {
+  if (!dateString) return '—'
+  try {
+    const date = new Date(dateString)
+    return date.toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    })
+  } catch {
+    return dateString
+  }
+}
 
 function statusBadge(status: string) {
   if (status === 'approved') return 'bg-green-500/20 text-green-300'

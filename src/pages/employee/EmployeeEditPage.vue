@@ -70,6 +70,11 @@
         :employees="allEmployees"
         :errors="errors"
         :saving="saving"
+        :disabled-checkin-methods="disabledCheckinMethods"
+        :existing-profile-photo-url="existingProfilePhotoUrl"
+        :existing-id-card1-url="existingIdCard1Url"
+        :existing-id-card2-url="existingIdCard2Url"
+        :existing-khqr-url="existingKhqrUrl"
         v-model="editForm"
         @submit="submitEdit"
         @cancel="router.push('/employee')"
@@ -84,6 +89,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { employeeAPI, type Employee } from '@/api/admin/employees.api'
 import { departmentAPI, type Department } from '@/api/admin/departments.api'
 import { positionAPI, type Position } from '@/api/admin/positions.api'
+import { companyAPI } from '@/api/admin/company.api'
 import EmployeeFormFull from '@/components/employee/EmployeeFormFull.vue'
 
 const router = useRouter()
@@ -97,6 +103,19 @@ const errors = reactive<Record<string, string>>({})
 const departments = ref<Department[]>([])
 const positions = ref<Position[]>([])
 const allEmployees = ref<{ id: number; name: string }[]>([])
+const disabledCheckinMethods = ref<string[]>([])
+
+const METHOD_FEATURE_MAP: Record<string, string> = {
+  auto_geofence: 'auto_geofence',
+  gps_wifi: 'gps_wifi',
+  qr: 'qr_attendance',
+}
+
+// Existing image URLs for preview in edit mode
+const existingProfilePhotoUrl = ref<string | null>(null)
+const existingIdCard1Url = ref<string | null>(null)
+const existingIdCard2Url = ref<string | null>(null)
+const existingKhqrUrl = ref<string | null>(null)
 
 const editForm = reactive<Record<string, any>>({
   name: '',
@@ -128,6 +147,11 @@ const editForm = reactive<Record<string, any>>({
   profile_photo: null,
   identity_card_photo_1: null,
   identity_card_photo_2: null,
+  bank_account_number: '',
+  bank_account_name: '',
+  bank_name: '',
+  salary: '' as number | '',
+  khqr_image: null,
 })
 
 function normalizeCheckinMode(value: unknown): string[] {
@@ -147,18 +171,27 @@ function clearErrors() {
 function handleApiErrors(err: any) {
   const data = err?.response?.data
   if (data?.errors) {
-    Object.assign(
-      errors,
-      Object.fromEntries(
-        Object.entries(data.errors).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
-      ),
+    const normalized = Object.fromEntries(
+      Object.entries(data.errors).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
     )
+    Object.assign(errors, normalized)
+
+    const firstMessage = Object.values(normalized)[0]
+    if (typeof firstMessage === 'string' && firstMessage) {
+      errors.general = firstMessage
+    }
   } else {
     errors.general = data?.message ?? 'Something went wrong. Please try again.'
   }
 }
 
 function populateForm(emp: Employee) {
+  // Set existing image URLs for preview
+  existingProfilePhotoUrl.value = emp.profile_photo_url ?? null
+  existingIdCard1Url.value = emp.identity_card_photo_1_url ?? null
+  existingIdCard2Url.value = emp.identity_card_photo_2_url ?? null
+  existingKhqrUrl.value = emp.khqr_image_url ?? emp.khqr_image ?? null
+
   Object.assign(editForm, {
     name: emp.name ?? '',
     name_in_khmer: emp.name_in_khmer ?? '',
@@ -186,6 +219,11 @@ function populateForm(emp: Employee) {
     early_go_minutes: emp.early_go_minutes ?? null,
     working_days: emp.working_days ?? [],
     line_manager_id: emp.line_manager?.id ?? '',
+    bank_account_number: emp.bank_account_number ?? '',
+    bank_account_name: emp.bank_account_name ?? '',
+    bank_name: emp.bank_name ?? '',
+    salary: emp.salary ?? '',
+    khqr_image: null,
   })
 }
 
@@ -214,6 +252,9 @@ async function submitEdit() {
       'work_start_time',
       'work_end_time',
       'role',
+      'bank_account_number',
+      'bank_account_name',
+      'bank_name',
     ]
     textFields.forEach((f) => {
       if (editForm[f]) fd.append(f, editForm[f])
@@ -238,6 +279,8 @@ async function submitEdit() {
       fd.append('identity_card_photo_1', editForm.identity_card_photo_1)
     if (editForm.identity_card_photo_2)
       fd.append('identity_card_photo_2', editForm.identity_card_photo_2)
+    if (editForm.salary !== null && editForm.salary !== '') fd.append('salary', String(editForm.salary))
+    if (editForm.khqr_image) fd.append('khqr_image', editForm.khqr_image)
 
     await employeeAPI.update(id, fd)
     router.push('/employee')
@@ -265,6 +308,23 @@ onMounted(async () => {
     errors.general = 'Failed to load employee data.'
   } finally {
     loadingEmployee.value = false
+  }
+
+  // Fetch plan features to determine disabled methods
+  try {
+    const pfRes = await companyAPI.getPlanFeatures()
+    const features = pfRes.data?.features
+    if (features) {
+      const disabled: string[] = []
+      for (const [method, featureKey] of Object.entries(METHOD_FEATURE_MAP)) {
+        if (!features[featureKey]) {
+          disabled.push(method)
+        }
+      }
+      disabledCheckinMethods.value = disabled
+    }
+  } catch {
+    // If API fails, allow all methods
   }
 })
 </script>

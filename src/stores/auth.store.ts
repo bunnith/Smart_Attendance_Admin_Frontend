@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { authAPI } from '@/api/auth.api'
+import { disconnectEcho, updateEchoToken } from '@/services/echo'
 
 export interface AuthUser {
   id: number
@@ -40,6 +41,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       token.value = authToken
       localStorage.setItem('auth_token', authToken)
+      updateEchoToken(authToken)
 
       user.value = {
         id: userData.id,
@@ -69,6 +71,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     loading.value = true
     try {
+      updateEchoToken(token.value)
       const response = await authAPI.me()
       const userData = response.data
 
@@ -99,6 +102,7 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (err) {
       console.error('Logout error:', err)
     } finally {
+      disconnectEcho()
       token.value = null
       user.value = null
       localStorage.removeItem('auth_token')
@@ -127,6 +131,7 @@ export const useAuthStore = defineStore('auth', () => {
   function setToken(newToken: string) {
     token.value = newToken
     localStorage.setItem('auth_token', newToken)
+    updateEchoToken(newToken)
   }
 
   return {

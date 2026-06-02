@@ -9,13 +9,7 @@
         >
         <input
           type="date"
-          :value="modelValue.from_date"
-          @input="
-            emit('update:modelValue', {
-              ...modelValue,
-              from_date: ($event.target as HTMLInputElement).value,
-            })
-          "
+          v-model="local.from_date"
           class="w-full px-3 py-2 rounded-xl bg-white/8 border border-white/15 text-inherit outline-none text-sm focus:border-white/40 transition"
         />
       </div>
@@ -27,13 +21,7 @@
         >
         <input
           type="date"
-          :value="modelValue.to_date"
-          @input="
-            emit('update:modelValue', {
-              ...modelValue,
-              to_date: ($event.target as HTMLInputElement).value,
-            })
-          "
+          v-model="local.to_date"
           class="w-full px-3 py-2 rounded-xl bg-white/8 border border-white/15 text-inherit outline-none text-sm focus:border-white/40 transition"
         />
       </div>
@@ -45,13 +33,7 @@
         >
         <div class="relative">
           <select
-            :value="modelValue.checkin_status"
-            @change="
-              emit('update:modelValue', {
-                ...modelValue,
-                checkin_status: ($event.target as HTMLSelectElement).value as any,
-              })
-            "
+            v-model="local.checkin_status"
             class="w-full px-3 py-2 rounded-xl bg-white/8 border border-white/15 text-inherit outline-none text-sm appearance-none pr-8 focus:border-white/40 transition"
           >
             <option value="" class="bg-gray-900">All</option>
@@ -78,13 +60,7 @@
         >
         <div class="relative">
           <select
-            :value="modelValue.checkout_status"
-            @change="
-              emit('update:modelValue', {
-                ...modelValue,
-                checkout_status: ($event.target as HTMLSelectElement).value as any,
-              })
-            "
+            v-model="local.checkout_status"
             class="w-full px-3 py-2 rounded-xl bg-white/8 border border-white/15 text-inherit outline-none text-sm appearance-none pr-8 focus:border-white/40 transition"
           >
             <option value="" class="bg-gray-900">All</option>
@@ -111,15 +87,7 @@
         >
         <div class="relative">
           <select
-            :value="modelValue.department_id"
-            @change="
-              emit('update:modelValue', {
-                ...modelValue,
-                department_id: ($event.target as HTMLSelectElement).value
-                  ? Number(($event.target as HTMLSelectElement).value)
-                  : '',
-              })
-            "
+            v-model="local.department_id"
             class="w-full px-3 py-2 rounded-xl bg-white/8 border border-white/15 text-inherit outline-none text-sm appearance-none pr-8 focus:border-white/40 transition"
           >
             <option value="" class="bg-gray-900">All Departments</option>
@@ -146,15 +114,7 @@
         >
         <div class="relative">
           <select
-            :value="modelValue.employee_id"
-            @change="
-              emit('update:modelValue', {
-                ...modelValue,
-                employee_id: ($event.target as HTMLSelectElement).value
-                  ? Number(($event.target as HTMLSelectElement).value)
-                  : '',
-              })
-            "
+            v-model="local.employee_id"
             class="w-full px-3 py-2 rounded-xl bg-white/8 border border-white/15 text-inherit outline-none text-sm appearance-none pr-8 focus:border-white/40 transition"
           >
             <option value="" class="bg-gray-900">All Employees</option>
@@ -185,13 +145,7 @@
         <div class="relative">
           <input
             type="text"
-            :value="modelValue.search"
-            @input="
-              emit('update:modelValue', {
-                ...modelValue,
-                search: ($event.target as HTMLInputElement).value,
-              })
-            "
+            v-model="local.search"
             placeholder="Search by name..."
             class="w-full pl-9 pr-3 py-2 rounded-xl bg-white/8 border border-white/15 text-inherit outline-none text-sm placeholder:opacity-30 focus:border-white/40 transition"
           />
@@ -218,13 +172,7 @@
         >
         <div class="relative">
           <select
-            :value="modelValue.per_page"
-            @change="
-              emit('update:modelValue', {
-                ...modelValue,
-                per_page: Number(($event.target as HTMLSelectElement).value),
-              })
-            "
+            v-model="local.per_page"
             class="w-full px-3 py-2 rounded-xl bg-white/8 border border-white/15 text-inherit outline-none text-sm appearance-none pr-8 focus:border-white/40 transition"
           >
             <option value="10" class="bg-gray-900">10 records</option>
@@ -248,14 +196,12 @@
       <label class="flex items-center gap-2 cursor-pointer pb-2">
         <div
           class="relative w-9 h-5 rounded-full transition-colors"
-          :class="modelValue.show_resign ? 'bg-blue-500' : 'bg-white/15'"
-          @click="
-            emit('update:modelValue', { ...modelValue, show_resign: !modelValue.show_resign })
-          "
+          :class="local.show_resign ? 'bg-blue-500' : 'bg-white/15'"
+          @click="local.show_resign = !local.show_resign"
         >
           <div
             class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform"
-            :class="modelValue.show_resign ? 'translate-x-4' : 'translate-x-0'"
+            :class="local.show_resign ? 'translate-x-4' : 'translate-x-0'"
           ></div>
         </div>
         <span class="text-xs opacity-60">Show Resign</span>
@@ -353,10 +299,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
-import { departmentAPI, type Department } from '@/api/admin/departments.api'
-import { employeeAPI, type Employee } from '@/api/admin/employees.api'
-import { ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import type { Department } from '@/api/admin/departments.api'
+import type { Employee } from '@/api/admin/employees.api'
+import { getCachedDepartments, getCachedEmployees } from '@/composables/useCachedAdminOptions'
 
 export interface FilterState {
   from_date: string
@@ -386,17 +332,35 @@ const emit = defineEmits<{
   export: []
 }>()
 
+// Local copy — this is what the inputs actually bind to
+const local = ref<FilterState>({ ...props.modelValue })
+
+// Keep local in sync when parent clears/resets filters
+watch(
+  () => props.modelValue,
+  (newVal) => {
+    local.value = { ...newVal }
+  },
+  { deep: true },
+)
+
+// Push every local change up to the parent immediately
+watch(
+  local,
+  (newVal) => {
+    emit('update:modelValue', { ...newVal })
+  },
+  { deep: true },
+)
+
 const departments = ref<Department[]>([])
 const employees = ref<Employee[]>([])
 
 onMounted(async () => {
   try {
-    const [dRes, eRes] = await Promise.all([
-      departmentAPI.getAll(),
-      employeeAPI.getAll({ per_page: 200 }),
-    ])
-    departments.value = dRes.data?.data ?? dRes.data ?? []
-    employees.value = eRes.data?.data ?? eRes.data?.data ?? []
+    const [dList, eList] = await Promise.all([getCachedDepartments(), getCachedEmployees()])
+    departments.value = dList
+    employees.value = eList
   } catch {
     // silently fail — dropdowns just stay empty
   }

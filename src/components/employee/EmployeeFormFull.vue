@@ -35,6 +35,9 @@
               Browse
               <input type="file" accept="image/*" class="hidden" @change="onProfileChange" />
             </label>
+            <p v-if="profilePhotoError" class="text-xs text-red-300 text-center max-w-[170px]">
+              {{ profilePhotoError }}
+            </p>
           </div>
 
           <!-- Identity card 1 -->
@@ -62,6 +65,9 @@
               Browse
               <input type="file" accept="image/*" class="hidden" @change="onIdCard1Change" />
             </label>
+            <p v-if="identityCardPhoto1Error" class="text-xs text-red-300">
+              {{ identityCardPhoto1Error }}
+            </p>
           </div>
 
           <!-- Identity card 2 -->
@@ -89,6 +95,9 @@
               Browse
               <input type="file" accept="image/*" class="hidden" @change="onIdCard2Change" />
             </label>
+            <p v-if="identityCardPhoto2Error" class="text-xs text-red-300">
+              {{ identityCardPhoto2Error }}
+            </p>
           </div>
         </div>
 
@@ -265,7 +274,7 @@
           </FormField>
 
           <FormField label="Check in/out Mode" :error="errors.checkin_mode">
-            <CheckinModeSelect v-model="form.checkin_mode" />
+            <CheckinModeSelect v-model="form.checkin_mode" :disabled-methods="disabledCheckinMethods" />
           </FormField>
 
           <FormField
@@ -324,6 +333,98 @@
             />
           </FormField>
         </div>
+      </div>
+    </div>
+
+    <!-- ── Payslip Information section ── -->
+    <div class="glass-card rounded-2xl p-6 space-y-6">
+      <h2 class="text-lg font-bold border-b border-white/8 pb-3">
+        Payslip Information
+        <span class="text-xs font-normal opacity-40 ml-2">(Optional)</span>
+      </h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <FormField label="Bank Account Number" :error="errors.bank_account_number">
+          <input
+            v-model="form.bank_account_number"
+            type="text"
+            placeholder="Bank Account Number"
+            v-bind="inputClass"
+          />
+        </FormField>
+
+        <FormField label="Bank Account Name" :error="errors.bank_account_name">
+          <input
+            v-model="form.bank_account_name"
+            type="text"
+            placeholder="Bank Account Name"
+            v-bind="inputClass"
+          />
+        </FormField>
+
+        <FormField label="Bank Name" :error="errors.bank_name">
+          <SelectField
+            v-model="form.bank_name"
+            :options="bankOptions"
+            placeholder="Select an option"
+          />
+        </FormField>
+
+        <FormField label="Salary" :error="errors.salary">
+          <input v-model="form.salary" type="number" placeholder="Salary" v-bind="inputClass" />
+        </FormField>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-semibold uppercase tracking-wider opacity-50 mb-2"
+          >KHQR</label
+        >
+        <p class="text-[10px] opacity-40 mb-3">Max-Size: 2MB · Format: JPG, PNG, JPEG</p>
+
+        <div class="flex items-start gap-4">
+          <div
+            class="w-40 h-40 rounded-xl bg-white/8 border-2 border-dashed border-white/15 flex items-center justify-center overflow-hidden"
+          >
+            <img v-if="khqrPreview" :src="khqrPreview" class="w-full h-full object-cover" />
+            <svg
+              v-else
+              class="w-10 h-10 opacity-20"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke-width="1.5"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M2.25 15.75l5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H3.75A1.5 1.5 0 0 0 2.25 6v12a1.5 1.5 0 0 0 1.5 1.5Zm10.5-11.25h.008v.008h-.008V8.25Zm.375 0a.375.375 0 1 1-.75 0 .375.375 0 0 1 .75 0Z"
+              />
+            </svg>
+          </div>
+
+          <label
+            class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium cursor-pointer transition"
+          >
+            <svg
+              class="w-4 h-4"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke-width="2"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"
+              />
+            </svg>
+            Upload
+            <input type="file" accept="image/*" class="hidden" @change="onKhqrChange" />
+          </label>
+        </div>
+        <p v-if="khqrImageError" class="text-xs text-red-300 mt-2">
+          {{ khqrImageError }}
+        </p>
       </div>
     </div>
 
@@ -390,6 +491,12 @@ const props = defineProps<{
   employees: { id: number; name: string }[]
   errors: Record<string, string>
   saving: boolean
+  disabledCheckinMethods?: string[]
+  // Existing image URLs for edit mode
+  existingProfilePhotoUrl?: string | null
+  existingIdCard1Url?: string | null
+  existingIdCard2Url?: string | null
+  existingKhqrUrl?: string | null
 }>()
 const emit = defineEmits(['update:modelValue', 'submit', 'cancel'])
 
@@ -410,33 +517,243 @@ watch(
   { deep: true },
 )
 
-const profilePreview = ref<string | null>(null)
-const idCard1Preview = ref<string | null>(null)
-const idCard2Preview = ref<string | null>(null)
+// Previews: use existing URLs as defaults, then update when new file is selected
+const profilePreview = ref<string | null>(props.existingProfilePhotoUrl ?? null)
+const idCard1Preview = ref<string | null>(props.existingIdCard1Url ?? null)
+const idCard2Preview = ref<string | null>(props.existingIdCard2Url ?? null)
+const khqrPreview = ref<string | null>(props.existingKhqrUrl ?? null)
+
+// Watch for prop changes (when employee data loads after component mount)
+watch(
+  () => props.existingProfilePhotoUrl,
+  (url) => {
+    if (url && !profilePreview.value) profilePreview.value = url
+  },
+)
+watch(
+  () => props.existingIdCard1Url,
+  (url) => {
+    if (url && !idCard1Preview.value) idCard1Preview.value = url
+  },
+)
+watch(
+  () => props.existingIdCard2Url,
+  (url) => {
+    if (url && !idCard2Preview.value) idCard2Preview.value = url
+  },
+)
+watch(
+  () => props.existingKhqrUrl,
+  (url) => {
+    if (url && !khqrPreview.value) khqrPreview.value = url
+  },
+)
 
 const allDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MAX_IMAGE_UPLOAD_BYTES = 1900 * 1024
+const JPEG_QUALITIES = [0.9, 0.82, 0.74, 0.66, 0.58, 0.5]
+
+const localFileErrors = ref<Record<string, string>>({
+  profile_photo: '',
+  identity_card_photo_1: '',
+  identity_card_photo_2: '',
+  khqr_image: '',
+})
+
+const profilePhotoError = computed(() => localFileErrors.value.profile_photo || props.errors.profile_photo)
+const identityCardPhoto1Error = computed(
+  () => localFileErrors.value.identity_card_photo_1 || props.errors.identity_card_photo_1,
+)
+const identityCardPhoto2Error = computed(
+  () => localFileErrors.value.identity_card_photo_2 || props.errors.identity_card_photo_2,
+)
+const khqrImageError = computed(() => localFileErrors.value.khqr_image || props.errors.khqr_image)
+
+function setLocalFileError(
+  field: 'profile_photo' | 'identity_card_photo_1' | 'identity_card_photo_2' | 'khqr_image',
+  message: string,
+) {
+  localFileErrors.value[field] = message
+}
+
+function toJpegFileName(name: string): string {
+  const dot = name.lastIndexOf('.')
+  const base = dot > 0 ? name.slice(0, dot) : name
+  return `${base}.jpg`
+}
+
+function loadImage(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image()
+    const objectUrl = URL.createObjectURL(file)
+
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl)
+      resolve(image)
+    }
+
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      reject(new Error('Image decoding failed'))
+    }
+
+    image.src = objectUrl
+  })
+}
+
+function canvasToJpegBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new Error('Image conversion failed'))
+          return
+        }
+        resolve(blob)
+      },
+      'image/jpeg',
+      quality,
+    )
+  })
+}
+
+async function compressImageForUpload(file: File): Promise<File> {
+  if (file.size <= MAX_IMAGE_UPLOAD_BYTES) {
+    return file
+  }
+
+  const image = await loadImage(file)
+  let maxDimension = 1800
+  let bestBlob: Blob | null = null
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const scale = Math.min(1, maxDimension / Math.max(image.width, image.height))
+    const width = Math.max(1, Math.round(image.width * scale))
+    const height = Math.max(1, Math.round(image.height * scale))
+
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      throw new Error('Canvas context unavailable')
+    }
+
+    ctx.drawImage(image, 0, 0, width, height)
+
+    for (const quality of JPEG_QUALITIES) {
+      const blob = await canvasToJpegBlob(canvas, quality)
+      bestBlob = blob
+
+      if (blob.size <= MAX_IMAGE_UPLOAD_BYTES) {
+        return new File([blob], toJpegFileName(file.name), {
+          type: 'image/jpeg',
+          lastModified: Date.now(),
+        })
+      }
+    }
+
+    maxDimension = Math.max(640, Math.round(maxDimension * 0.8))
+  }
+
+  if (!bestBlob) {
+    throw new Error('Image compression failed')
+  }
+
+  return new File([bestBlob], toJpegFileName(file.name), {
+    type: 'image/jpeg',
+    lastModified: Date.now(),
+  })
+}
+
+async function prepareImageFile(
+  file: File,
+  field: 'profile_photo' | 'identity_card_photo_1' | 'identity_card_photo_2' | 'khqr_image',
+): Promise<File | null> {
+  if (!file.type.startsWith('image/')) {
+    setLocalFileError(field, 'Please choose a valid image file.')
+    return null
+  }
+
+  try {
+    const compressed = await compressImageForUpload(file)
+    if (compressed.size > MAX_IMAGE_UPLOAD_BYTES) {
+      setLocalFileError(field, 'Image is too large. Please choose a smaller image.')
+      return null
+    }
+
+    setLocalFileError(field, '')
+    return compressed
+  } catch {
+    setLocalFileError(field, 'Unable to process this image. Please try another file.')
+    return null
+  }
+}
 
 function makePreview(file: File, target: typeof profilePreview) {
   target.value = URL.createObjectURL(file)
 }
 
-function onProfileChange(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
+async function onProfileChange(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
   if (!file) return
-  makePreview(file, profilePreview)
-  emit('update:modelValue', { ...form.value, profile_photo: file })
+
+  const prepared = await prepareImageFile(file, 'profile_photo')
+  if (!prepared) {
+    input.value = ''
+    return
+  }
+
+  form.value.profile_photo = prepared
+  makePreview(prepared, profilePreview)
+  emit('update:modelValue', { ...form.value, profile_photo: prepared })
 }
-function onIdCard1Change(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
+async function onIdCard1Change(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
   if (!file) return
-  makePreview(file, idCard1Preview)
-  emit('update:modelValue', { ...form.value, identity_card_photo_1: file })
+
+  const prepared = await prepareImageFile(file, 'identity_card_photo_1')
+  if (!prepared) {
+    input.value = ''
+    return
+  }
+
+  form.value.identity_card_photo_1 = prepared
+  makePreview(prepared, idCard1Preview)
+  emit('update:modelValue', { ...form.value, identity_card_photo_1: prepared })
 }
-function onIdCard2Change(e: Event) {
-  const file = (e.target as HTMLInputElement).files?.[0]
+async function onIdCard2Change(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
   if (!file) return
-  makePreview(file, idCard2Preview)
-  emit('update:modelValue', { ...form.value, identity_card_photo_2: file })
+
+  const prepared = await prepareImageFile(file, 'identity_card_photo_2')
+  if (!prepared) {
+    input.value = ''
+    return
+  }
+
+  form.value.identity_card_photo_2 = prepared
+  makePreview(prepared, idCard2Preview)
+  emit('update:modelValue', { ...form.value, identity_card_photo_2: prepared })
+}
+async function onKhqrChange(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+
+  const prepared = await prepareImageFile(file, 'khqr_image')
+  if (!prepared) {
+    input.value = ''
+    return
+  }
+
+  form.value.khqr_image = prepared
+  makePreview(prepared, khqrPreview)
+  emit('update:modelValue', { ...form.value, khqr_image: prepared })
 }
 
 function toggleDay(day: string) {
@@ -475,6 +792,14 @@ const employmentTypeOptions = [
   { value: 'part_time', label: 'Part Time' },
   { value: 'contract', label: 'Contract' },
   { value: 'intern', label: 'Intern' },
+]
+const bankOptions = [
+  { value: 'ABA Bank', label: 'ABA Bank' },
+  { value: 'ACLEDA Bank', label: 'ACLEDA Bank' },
+  { value: 'Canadia Bank', label: 'Canadia Bank' },
+  { value: 'WING Bank', label: 'WING Bank' },
+  { value: 'Prince Bank', label: 'Prince Bank' },
+  { value: 'Other', label: 'Other' },
 ]
 const deptOptions = computed(() => props.departments.map((d) => ({ value: d.id, label: d.name })))
 const posOptions = computed(() => props.positions.map((p) => ({ value: p.id, label: p.name })))

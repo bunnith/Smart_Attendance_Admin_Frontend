@@ -72,7 +72,19 @@
                 <p class="font-mono text-xs opacity-50">
                   Time: {{ formatTime(record.check_in_time) }}
                 </p>
-                <StatusBadge :label="record.checkin_label" type="checkin" class="mt-1" />
+                <div class="mt-1 flex items-center gap-1">
+                  <StatusBadge :label="record.checkin_label" type="checkin" />
+                  <span v-if="record.late_by_minutes" class="text-amber-400 text-[10px]">
+                    ({{ record.late_by_minutes }} min)
+                  </span>
+                </div>
+                <p
+                  v-if="record.late_reason"
+                  class="text-[10px] text-amber-300/80 truncate max-w-[170px]"
+                  :title="record.late_reason"
+                >
+                  {{ record.late_reason }}
+                </p>
               </template>
               <span v-else class="text-xs opacity-30">—</span>
             </td>
@@ -84,7 +96,19 @@
                 <p class="font-mono text-xs opacity-50">
                   Time: {{ formatTime(record.check_out_time) }}
                 </p>
-                <StatusBadge :label="record.checkout_label" type="checkout" class="mt-1" />
+                <div class="mt-1 flex items-center gap-1">
+                  <StatusBadge :label="record.checkout_label" type="checkout" />
+                  <span v-if="record.early_by_minutes" class="text-sky-400 text-[10px]">
+                    ({{ record.early_by_minutes }} min)
+                  </span>
+                </div>
+                <p
+                  v-if="record.early_checkout_reason"
+                  class="text-[10px] text-sky-300/80 truncate max-w-[170px]"
+                  :title="record.early_checkout_reason"
+                >
+                  {{ record.early_checkout_reason }}
+                </p>
               </template>
               <span v-else class="text-xs opacity-30">—</span>
             </td>

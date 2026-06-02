@@ -155,6 +155,8 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { type Schedule } from '@/api/admin/schedules.api'
+import { departmentAPI, type Department } from '@/api/admin/departments.api'
+import { positionAPI, type Position } from '@/api/admin/positions.api'
 import { useSchedules } from '@/composables/useSchedules'
 import ScheduleCard from '@/components/schedules/ScheduleCard.vue'
 import ScheduleModal from '@/components/schedules/ScheduleModal.vue'
@@ -162,10 +164,13 @@ import AssignScheduleModal from '@/components/schedules/AssignScheduleModal.vue'
 import WorkDayDashboard from '@/components/schedules/WorkDayDashboard.vue'
 
 // Props (departments + positions passed from parent page/router) ─
-defineProps<{
-  departments: { id: number; name: string }[]
-  positions: { id: number; name: string }[]
-}>()
+// defineProps<{
+//   departments: { id: number; name: string }[]
+//   positions: { id: number; name: string }[]
+// }>()
+
+const departments = ref<Department[]>([])
+const positions = ref<Position[]>([])
 
 // Tabs
 const tabs = [
@@ -212,7 +217,23 @@ async function doDelete() {
 }
 
 // Init
-onMounted(loadSchedules)
+onMounted(async () => {
+  await Promise.all([
+    loadSchedules(),
+    departmentAPI
+      .getAll()
+      .then((res) => {
+        departments.value = res.data?.data ?? res.data ?? []
+      })
+      .catch(() => {}),
+    positionAPI
+      .getAll()
+      .then((res) => {
+        positions.value = res.data?.data ?? res.data ?? []
+      })
+      .catch(() => {}),
+  ])
+})
 </script>
 
 <style scoped>

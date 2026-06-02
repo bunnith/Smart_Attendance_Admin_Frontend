@@ -24,12 +24,18 @@
     <div class="glass-card rounded-2xl overflow-hidden">
       <!-- Table header toolbar -->
       <div class="flex items-center justify-between px-4 py-3 border-b border-white/8">
-        <div class="flex items-center gap-2 text-xs font-medium text-emerald-400">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          Live · {{ today }}
+        <div
+          class="flex items-center gap-2 text-xs font-medium"
+          :class="isConnected ? 'text-emerald-400' : 'text-amber-400'"
+        >
+          <span
+            class="w-2 h-2 rounded-full"
+            :class="isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"
+          ></span>
+          {{ isConnected ? 'Live' : 'Auto-refresh' }} · {{ today }}
         </div>
         <button
-          @click="loadToday"
+          @click="loadToday()"
           class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-medium transition"
         >
           <svg
@@ -58,7 +64,8 @@
               <th class="text-left px-4 py-3">Check In</th>
               <th class="text-left px-4 py-3">Check Out</th>
               <th class="text-left px-4 py-3">Status</th>
-              <th class="text-left px-4 py-3">Late</th>
+              <th class="text-left px-4 py-3">Late Info</th>
+              <th class="text-left px-4 py-3">Notes</th>
             </tr>
           </thead>
           <tbody>
@@ -140,11 +147,47 @@
                 >
               </td>
 
-              <!-- Late -->
+              <!-- Late Info -->
               <td class="px-4 py-3">
-                <span v-if="rec.status === 'late'" class="text-amber-400 text-xs font-semibold"
-                  >LATE</span
+                <div v-if="rec.late_by_minutes" class="space-y-1">
+                  <span
+                    class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-400"
+                  >
+                    LATE {{ rec.late_by_minutes }} min
+                  </span>
+                  <p
+                    v-if="rec.late_reason"
+                    class="text-[11px] opacity-60 truncate max-w-[150px]"
+                    :title="rec.late_reason"
+                  >
+                    {{ rec.late_reason }}
+                  </p>
+                </div>
+                <div v-else-if="rec.early_by_minutes" class="space-y-1">
+                  <span
+                    class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-500/20 text-blue-400"
+                  >
+                    EARLY OUT {{ rec.early_by_minutes }} min
+                  </span>
+                  <p
+                    v-if="rec.early_checkout_reason"
+                    class="text-[11px] opacity-60 truncate max-w-[150px]"
+                    :title="rec.early_checkout_reason"
+                  >
+                    {{ rec.early_checkout_reason }}
+                  </p>
+                </div>
+                <span v-else class="text-xs opacity-30">—</span>
+              </td>
+              <!-- Notes -->
+              <td class="px-4 py-3">
+                <p
+                  v-if="rec.notes"
+                  class="text-[11px] opacity-50 max-w-[200px] truncate"
+                  :title="rec.notes"
                 >
+                  {{ rec.notes }}
+                </p>
                 <span v-else class="text-xs opacity-30">—</span>
               </td>
             </tr>
@@ -156,8 +199,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { attendanceAPI } from '@/api/admin/attendance.api'
+import { useAuthStore } from '@/stores/auth.store'
+import { startAttendanceRealtime } from '@/services/attendanceRealtime'
+import {
+  getAttendanceTodayCache,
+  setAttendanceTodayCache,
+} from '@/composables/useAttendanceTodayCache'
 
 const today = new Date().toLocaleDateString('en-US', {
   weekday: 'short',
@@ -168,11 +217,36 @@ const today = new Date().toLocaleDateString('en-US', {
 
 const loading = ref(false)
 const todayRecords = ref<any[]>([])
+const isConnected = ref(false)
+const authStore = useAuthStore()
+
+let stopRealtime: (() => void) | null = null
+let refreshTimer: ReturnType<typeof setTimeout> | null = null
 
 const summary = reactive({ total: 0, present: 0, late: 0, absent: 0 })
 
-async function loadToday() {
-  loading.value = true
+function applyTodayCache() {
+  const cachedToday = getAttendanceTodayCache()
+  if (!cachedToday) return false
+
+  todayRecords.value = cachedToday.records
+  summary.total = cachedToday.summary.total
+  summary.present = cachedToday.summary.present
+  summary.late = cachedToday.summary.late
+  summary.absent = cachedToday.summary.absent
+  return true
+}
+
+async function loadToday(options: { preferCache?: boolean; background?: boolean } = {}) {
+  if (loading.value) {
+    return
+  }
+
+  const hasCache = options.preferCache ? applyTodayCache() : false
+  const showLoading = !options.background && !hasCache
+  if (showLoading) {
+    loading.value = true
+  }
   try {
     const res = await attendanceAPI.getToday()
     const data = res.data?.data ?? res.data ?? {}
@@ -190,12 +264,53 @@ async function loadToday() {
       data.attendances ??
       data.data ??
       (Array.isArray(data) ? data : [])
+    setAttendanceTodayCache({
+      records: todayRecords.value,
+      summary: { ...summary },
+    })
   } catch {
-    todayRecords.value = []
+    if (!hasCache) {
+      todayRecords.value = []
+    }
   } finally {
-    loading.value = false
+    if (showLoading) {
+      loading.value = false
+    }
   }
 }
 
-onMounted(loadToday)
+function queueReload() {
+  if (refreshTimer) {
+    clearTimeout(refreshTimer)
+  }
+
+  refreshTimer = setTimeout(() => {
+    void loadToday({ background: true })
+  }, 250)
+}
+
+onMounted(async () => {
+  await loadToday({ preferCache: true })
+
+  stopRealtime = startAttendanceRealtime({
+    companyId: authStore.user?.company_id,
+    onCheckIn: queueReload,
+    onCheckOut: queueReload,
+    onFallbackTick: () => loadToday({ background: true }),
+    onConnectionChange: (connected) => {
+      isConnected.value = connected
+    },
+    runFallbackImmediately: false,
+  })
+})
+
+onUnmounted(() => {
+  stopRealtime?.()
+  stopRealtime = null
+
+  if (refreshTimer) {
+    clearTimeout(refreshTimer)
+    refreshTimer = null
+  }
+})
 </script>

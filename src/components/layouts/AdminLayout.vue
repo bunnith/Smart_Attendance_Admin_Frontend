@@ -16,14 +16,14 @@
     <div class="blob blob-4"></div>
   </div>
 
-  <!-- ── Sidebar + Main Content Layout (matches Blade x-data structure) ── -->
+  <!-- Sidebar + Main Content Layout (matches Blade x-data structure) -->
   <div
     class="min-h-screen relative z-10"
     :style="{
       color: isLight ? 'var(--font-color-light, #334155)' : 'var(--font-color-dark, #bfdbfe)',
     }"
   >
-    <!-- ── Sidebar Navigation (matches navigation-menu.blade.php) ── -->
+    <!-- Sidebar Navigation (matches navigation-menu.blade.php) -->
     <div class="relative z-50">
       <!-- Mobile Overlay -->
       <div
@@ -51,10 +51,8 @@
               class="flex items-center gap-3 shrink-0"
               :class="!sidebarOpen && 'justify-center'"
             >
-              <div
-                class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/25 shrink-0"
-              >
-                <svg
+              <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
+                <!-- <svg
                   class="w-5 h-5 text-white"
                   fill="none"
                   viewBox="0 0 24 24"
@@ -66,12 +64,12 @@
                     stroke-linejoin="round"
                     d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z"
                   />
-                </svg>
+                </svg> -->
               </div>
               <span
                 v-show="sidebarOpen"
                 class="font-bold text-base whitespace-nowrap overflow-hidden"
-                >G2FA</span
+                >SMART ATTENDANCE</span
               >
             </router-link>
             <!-- Collapse toggle (desktop only) -->
@@ -158,10 +156,10 @@
             </router-link>
 
             <!-- Admin Section -->
-            <template v-if="isAdminOrSuper">
-              <div class="pt-2 pb-1 px-3" v-show="sidebarOpen">
-                <p class="text-[10px] font-bold uppercase tracking-widest opacity-30">Admin</p>
-              </div>
+            <template v-if="isAdmin">
+              <!-- <div class="pt-2 pb-1 px-3" v-show="sidebarOpen">
+                <p class="text-[10px] font-bold uppercase tracking-widest opacity-30"></p>
+              </div> -->
 
               <!-- Broadcasts -->
               <router-link
@@ -209,7 +207,7 @@
             </template>
 
             <!-- Super Admin items -->
-            <template v-if="isSuperAdmin">
+            <template v-if="isAdmin">
               <!-- Users -->
               <router-link
                 to="/admin/users"
@@ -360,8 +358,8 @@
               </div>
             </template>
 
-            <!-- ── Attendance Management Section ── -->
-            <template v-if="isAdminOrSuper">
+            <!-- Attendance Management Section -->
+            <template v-if="isAdmin">
               <div class="pt-3 pb-1 px-3" v-show="sidebarOpen">
                 <p class="text-[10px] font-bold uppercase tracking-widest opacity-30">
                   Attendance Management
@@ -374,7 +372,7 @@
                 :to="item.to"
                 class="flex items-center rounded-xl transition-all duration-200 group"
                 :class="[
-                  isActive(item.to) || route.path.startsWith(item.to)
+                  isRouteActive(item.to)
                     ? 'bg-white/15 border border-white/20'
                     : 'hover:bg-white/[0.08] border border-transparent',
                   sidebarOpen ? 'gap-3 px-3 py-2.5' : 'justify-center px-1 py-2.5',
@@ -384,7 +382,7 @@
                 <div
                   class="rounded-lg flex items-center justify-center shrink-0"
                   :class="
-                    isActive(item.to) || route.path.startsWith(item.to)
+                    isRouteActive(item.to)
                       ? item.activeBg + ' ' + item.activeColor
                       : 'text-white/50 group-hover:text-white/80'
                   "
@@ -403,7 +401,7 @@
                   v-show="sidebarOpen"
                   class="font-medium whitespace-nowrap"
                   :class="
-                    isActive(item.to) || route.path.startsWith(item.to)
+                    isRouteActive(item.to)
                       ? ''
                       : 'opacity-70 group-hover:opacity-100'
                   "
@@ -511,7 +509,7 @@
       </button>
     </div>
 
-    <!-- ── Main Content Area (offset for sidebar) ── -->
+    <!-- Main Content Area (offset for sidebar) -->
     <div
       class="min-h-screen flex flex-col transition-[margin] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
       :style="
@@ -605,22 +603,112 @@
 
             <div class="h-6 w-px bg-white/10"></div>
 
-            <!-- Notification Bell -->
-            <button class="relative p-1.5 rounded-lg hover:bg-white/10 transition">
-              <svg
-                class="w-5 h-5 opacity-60"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke-width="2"
-                stroke="currentColor"
+            <!-- Notification Bell with Dropdown -->
+            <div class="relative" ref="notifDropdownRef">
+              <button
+                @click="toggleNotifDropdown"
+                class="relative p-1.5 rounded-lg hover:bg-white/10 transition"
+                id="admin-notification-bell"
               >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"
-                />
-              </svg>
-            </button>
+                <svg
+                  class="w-5 h-5 opacity-60"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke-width="2"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"
+                  />
+                </svg>
+                <span
+                  v-if="notifCount > 0"
+                  class="absolute top-0 right-0 w-4 h-4 bg-red-500 rounded-full text-[9px] font-bold text-white flex items-center justify-center animate-pulse"
+                  >{{ notifCount > 99 ? '99+' : notifCount }}</span
+                >
+              </button>
+
+              <!-- Dropdown -->
+              <Transition name="notif-dropdown">
+                <div
+                  v-if="showNotifDropdown"
+                  class="absolute right-0 top-12 w-96 max-h-[480px] rounded-2xl shadow-2xl overflow-hidden z-50 border border-white/10"
+                  :style="
+                    isLight
+                      ? 'background: rgba(255,255,255,0.97)'
+                      : 'background: rgba(15,20,35,0.97)'
+                  "
+                >
+                  <!-- Header -->
+                  <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+                    <h3 class="font-semibold text-sm">Notifications</h3>
+                    <button
+                      v-if="notifCount > 0"
+                      @click="handleMarkAllRead"
+                      class="text-xs text-blue-400 hover:text-blue-300 transition"
+                    >
+                      Mark all read
+                    </button>
+                  </div>
+
+                  <!-- Loading -->
+                  <div v-if="notifLoading" class="flex items-center justify-center py-12">
+                    <div
+                      class="w-6 h-6 border-2 border-blue-400 border-t-transparent rounded-full animate-spin"
+                    ></div>
+                  </div>
+
+                  <!-- Empty -->
+                  <div
+                    v-else-if="notifList.length === 0"
+                    class="flex flex-col items-center justify-center py-12 opacity-40"
+                  >
+                    <svg
+                      class="w-10 h-10 mb-3 opacity-30"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke-width="1.5"
+                      stroke="currentColor"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"
+                      />
+                    </svg>
+                    <p class="text-sm">No notifications yet</p>
+                  </div>
+
+                  <!-- List -->
+                  <div v-else class="overflow-y-auto max-h-[360px] divide-y divide-white/5">
+                    <div
+                      v-for="n in notifList"
+                      :key="n.id"
+                      @click="handleNotifClick(n)"
+                      class="px-5 py-3.5 hover:bg-white/5 transition cursor-pointer flex gap-3"
+                      :class="{ 'opacity-50': n.is_read }"
+                    >
+                      <div
+                        class="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center text-sm"
+                        :class="getNotifBg(n.type)"
+                      >
+                        {{ getNotifEmoji(n.type) }}
+                      </div>
+                      <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium truncate">{{ n.title }}</p>
+                        <p class="text-xs opacity-60 truncate mt-0.5">{{ n.body }}</p>
+                        <p class="text-[10px] opacity-40 mt-1">{{ timeAgo(n.created_at) }}</p>
+                      </div>
+                      <div v-if="!n.is_read" class="shrink-0 mt-1.5">
+                        <div class="w-2 h-2 bg-blue-400 rounded-full"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </Transition>
+            </div>
 
             <div class="h-6 w-px bg-white/10"></div>
 
@@ -647,6 +735,9 @@
           </div>
         </div>
       </header>
+
+      <!-- Maintenance Banner (shown when in read-only mode) -->
+      <MaintenanceBanner />
 
       <!-- Page Content -->
       <main class="flex-1">
@@ -678,21 +769,33 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.store'
+import { useMaintenanceStore } from '@/stores/maintenance.store'
+import { adminNotificationsApi } from '@/api/admin/notifications.api'
+import MaintenanceBanner from '@/components/shared/MaintenanceBanner.vue'
 
 const authStore = useAuthStore()
+const maintenanceStore = useMaintenanceStore()
 const route = useRoute()
 const router = useRouter()
 
-// ── Sidebar settings (matches Blade $navSettings) ──
+// Sidebar settings (matches Blade $navSettings)
 const sidebarWidth = 360
 const sidebarCollapsed = 72
 
-// ── Sidebar state (matches Blade $persist / Alpine) ──
+// Sidebar state (matches Blade $persist / Alpine)
 const sidebarOpen = ref(true)
 const mobileOpen = ref(false)
 const isDesktop = ref(window.innerWidth >= 1024)
 const settingsOpen = ref(false)
 const isLight = ref(false)
+
+// Notification state
+const notifCount = ref(0)
+const showNotifDropdown = ref(false)
+const notifLoading = ref(false)
+const notifList = ref<any[]>([])
+const notifDropdownRef = ref<HTMLElement | null>(null)
+let notifPollTimer: ReturnType<typeof setInterval> | null = null
 
 function handleViewport() {
   isDesktop.value = window.innerWidth >= 1024
@@ -718,7 +821,7 @@ function toggleSettings() {
   }
 }
 
-// ── Clock (matches Blade x-data tick()) ──
+// Clock (matches Blade x-data tick())
 const now = ref(new Date())
 let clockInterval: ReturnType<typeof setInterval> | null = null
 
@@ -748,17 +851,22 @@ const formattedTime = computed(() =>
 
 const currentYear = new Date().getFullYear()
 
-// ── User ──
+// User
 const userInitial = computed(() => authStore.user?.name?.charAt(0).toUpperCase() ?? '?')
 const isSuperAdmin = computed(() =>
   ['super_admin', 'superadmin'].includes(authStore.user?.role ?? ''),
 )
+const isAdmin = computed(() => authStore.user?.role === 'admin')
 const isAdminOrSuper = computed(() =>
   ['admin', 'super_admin', 'superadmin'].includes(authStore.user?.role ?? ''),
 )
 
 function isActive(path: string): boolean {
   return route.path === path
+}
+
+function isRouteActive(path: string): boolean {
+  return route.path === path || route.path.startsWith(`${path}/`)
 }
 
 function isSettingsSection(section: string): boolean {
@@ -778,19 +886,144 @@ async function handleLogout() {
   router.push('/login')
 }
 
+// ── Notification Functions ──
+async function fetchNotifCount() {
+  try {
+    const { data } = await adminNotificationsApi.getUnreadCount()
+    notifCount.value = data.unread_count ?? 0
+  } catch {}
+}
+
+async function fetchNotifList() {
+  notifLoading.value = true
+  try {
+    const { data } = await adminNotificationsApi.getNotifications({ per_page: 15 })
+    notifList.value = data.data ?? []
+  } catch {
+    notifList.value = []
+  } finally {
+    notifLoading.value = false
+  }
+}
+
+function toggleNotifDropdown() {
+  showNotifDropdown.value = !showNotifDropdown.value
+  if (showNotifDropdown.value) fetchNotifList()
+}
+
+async function handleMarkAllRead() {
+  try {
+    await adminNotificationsApi.markAllRead()
+    notifCount.value = 0
+    notifList.value = notifList.value.map((n: any) => ({ ...n, is_read: true }))
+  } catch {}
+}
+
+async function handleNotifClick(n: any) {
+  if (!n.is_read) {
+    try {
+      await adminNotificationsApi.markRead(n.id)
+      n.is_read = true
+      notifCount.value = Math.max(0, notifCount.value - 1)
+    } catch {}
+  }
+}
+
+function getNotifEmoji(type: string): string {
+  const m: Record<string, string> = {
+    new_leave_request: '📋',
+    leave_approved: '✅',
+    leave_rejected: '❌',
+    overtime_request: '⏰',
+    overtime_approved: '✅',
+    overtime_rejected: '❌',
+    checkin_confirmed: '📍',
+    late_arrival: '⚠️',
+    geofence_violation: '🚨',
+    absent_alert: '🔴',
+    daily_summary: '📊',
+    broadcast: '📢',
+    announcement: '📢',
+    unlock_request: '🔓',
+    new_device_login: '📱',
+  }
+  return m[type] || '🔔'
+}
+
+function getNotifBg(type: string): string {
+  const m: Record<string, string> = {
+    new_leave_request: 'bg-blue-500/20',
+    leave_approved: 'bg-green-500/20',
+    leave_rejected: 'bg-red-500/20',
+    geofence_violation: 'bg-red-500/20',
+    absent_alert: 'bg-red-500/20',
+    broadcast: 'bg-violet-500/20',
+    overtime_request: 'bg-amber-500/20',
+  }
+  return m[type] || 'bg-white/10'
+}
+
+function timeAgo(dateStr: string): string {
+  const now = new Date()
+  const d = new Date(dateStr)
+  const min = Math.floor((now.getTime() - d.getTime()) / 60000)
+  if (min < 1) return 'Just now'
+  if (min < 60) return `${min}m ago`
+  const hr = Math.floor(min / 60)
+  if (hr < 24) return `${hr}h ago`
+  const day = Math.floor(hr / 24)
+  if (day < 7) return `${day}d ago`
+  return d.toLocaleDateString()
+}
+
+function handleClickOutside(event: MouseEvent) {
+  if (notifDropdownRef.value && !notifDropdownRef.value.contains(event.target as Node)) {
+    showNotifDropdown.value = false
+  }
+}
+
 onMounted(() => {
   clockInterval = setInterval(() => {
     now.value = new Date()
   }, 1000)
   window.addEventListener('resize', handleViewport)
+  document.addEventListener('click', handleClickOutside)
+
+  // Start maintenance status polling (checks every 60 seconds)
+  maintenanceStore.startPolling()
+
+  // Start visibility-aware notification polling (every 30s — cPanel friendly)
+  fetchNotifCount()
+  notifPollTimer = setInterval(fetchNotifCount, 30000)
+
+  // Pause notification polling when tab is hidden, resume on return
+  document.addEventListener('visibilitychange', handleNotifVisibility)
 })
+
+function handleNotifVisibility() {
+  if (document.hidden) {
+    if (notifPollTimer) {
+      clearInterval(notifPollTimer)
+      notifPollTimer = null
+    }
+  } else {
+    fetchNotifCount()
+    notifPollTimer = setInterval(fetchNotifCount, 30000)
+  }
+}
 
 onUnmounted(() => {
   if (clockInterval) clearInterval(clockInterval)
+  if (notifPollTimer) clearInterval(notifPollTimer)
   window.removeEventListener('resize', handleViewport)
+  document.removeEventListener('click', handleClickOutside)
+  document.removeEventListener('visibilitychange', handleNotifVisibility)
+
+  // Stop maintenance polling when component unmounts
+  maintenanceStore.stopPolling()
 })
 
-// ── Navigation Items (matches Blade exactly) ──
+// Navigation Items (matches Blade exactly)
 const mainNavItems = [
   {
     to: '/dashboard',
@@ -905,11 +1138,25 @@ const attendanceNavItems = [
     path: '<path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5" />',
   },
   {
+    to: '/payroll',
+    label: 'Payroll',
+    activeBg: 'bg-green-500/20',
+    activeColor: 'text-green-400',
+    path: '<path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75" />',
+  },
+  {
     to: '/locations',
     label: 'Locations',
     activeBg: 'bg-red-500/20',
     activeColor: 'text-red-400',
     path: '<path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />',
+  },
+  {
+    to: '/qr-attendance',
+    label: 'QR Attendance',
+    activeBg: 'bg-violet-500/20',
+    activeColor: 'text-violet-400',
+    path: '<path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 6.75h.75v.75h-.75v-.75ZM6.75 16.5h.75v.75h-.75v-.75ZM16.5 6.75h.75v.75h-.75v-.75ZM13.5 13.5h.75v.75h-.75v-.75ZM13.5 19.5h.75v.75h-.75v-.75ZM19.5 13.5h.75v.75h-.75v-.75ZM19.5 19.5h.75v.75h-.75v-.75ZM16.5 16.5h.75v.75h-.75v-.75Z" />',
   },
   {
     to: '/performance',
@@ -936,5 +1183,14 @@ const attendanceNavItems = [
 .sidebar-scroll::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.15);
   border-radius: 10px;
+}
+.notif-dropdown-enter-active,
+.notif-dropdown-leave-active {
+  transition: all 0.2s ease;
+}
+.notif-dropdown-enter-from,
+.notif-dropdown-leave-to {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.95);
 }
 </style>

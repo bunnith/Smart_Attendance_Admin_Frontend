@@ -3,9 +3,54 @@
     <!-- ═══════════════════════════════════════════════════════════ -->
     <!-- SECTION 1: Admin Overview (converted from Blade dashboard) -->
     <!-- ═══════════════════════════════════════════════════════════ -->
-    <div>
-      <h1 class="text-2xl font-bold">Dashboard</h1>
-      <p class="text-sm opacity-50 mt-1">Welcome back, {{ authStore.user?.name }}</p>
+    <div class="flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-bold">Dashboard</h1>
+        <p class="text-sm opacity-50 mt-1">Welcome back, {{ authStore.user?.name }}</p>
+      </div>
+      <div v-if="lastSyncAt" class="flex items-center gap-2 text-xs opacity-40">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        Last updated: {{ lastSyncAt.toLocaleTimeString() }}
+      </div>
+    </div>
+
+    <!-- Live Attendance Summary -->
+    <div v-if="summary" class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-3">
+        <span class="w-3 h-3 rounded-full bg-green-400"></span>
+        <div>
+          <p class="text-xs opacity-50">Present</p>
+          <p class="text-xl font-bold text-green-400">{{ summary.present }}</p>
+        </div>
+      </div>
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-3">
+        <span class="w-3 h-3 rounded-full bg-yellow-400"></span>
+        <div>
+          <p class="text-xs opacity-50">Late</p>
+          <p class="text-xl font-bold text-yellow-400">{{ summary.late }}</p>
+        </div>
+      </div>
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-3">
+        <span class="w-3 h-3 rounded-full bg-red-400"></span>
+        <div>
+          <p class="text-xs opacity-50">Absent</p>
+          <p class="text-xl font-bold text-red-400">{{ summary.absent }}</p>
+        </div>
+      </div>
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-3">
+        <span class="w-3 h-3 rounded-full bg-blue-400"></span>
+        <div>
+          <p class="text-xs opacity-50">On Leave</p>
+          <p class="text-xl font-bold text-blue-400">{{ summary.on_leave }}</p>
+        </div>
+      </div>
+      <div class="glass-card rounded-2xl p-4 flex items-center gap-3">
+        <span class="w-3 h-3 rounded-full bg-purple-400"></span>
+        <div>
+          <p class="text-xs opacity-50">Overtime</p>
+          <p class="text-xl font-bold text-purple-400">{{ summary.overtime }}</p>
+        </div>
+      </div>
     </div>
 
     <!-- Admin Info Cards -->
@@ -355,10 +400,42 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import { useAuthStore } from '@/stores/auth.store'
+import { liveAPI } from '@/api/admin/live.api'
+import { usePollingManager } from '@/composables/usePollingManager'
 
 const authStore = useAuthStore()
+
+interface DashboardSummary {
+  total_employees: number
+  present: number
+  late: number
+  absent: number
+  on_leave: number
+  overtime: number
+  not_checked_in: number
+}
+
+const summary = ref<DashboardSummary | null>(null)
+
+async function fetchSummary() {
+  try {
+    const res = await liveAPI.getDashboardSummary()
+    summary.value = res.data
+  } catch {
+    // silently fail — don't break the dashboard
+  }
+}
+
+const { lastSyncAt } = usePollingManager({
+  fetchFn: fetchSummary,
+  intervalMs: 15_000,
+  pauseOnHidden: true,
+  idleSlowdownMs: 300_000,
+  idleMultiplier: 4,
+  fetchOnStart: true,
+})
 
 const roleName = computed(() => {
   const r = authStore.user?.role
@@ -376,3 +453,4 @@ const memberSince = computed(() => {
   })
 })
 </script>
+

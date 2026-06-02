@@ -1,6 +1,6 @@
 <template>
   <div class="py-8 px-4 sm:px-6 lg:px-8">
-    <h1 class="text-3xl font-bold mb-8 gradient-text">Admin Settings</h1>
+    <h1 class="text-3xl font-bold mb-8 gradient-text">Settings</h1>
 
     <!-- TODO: Convert from admin/settings.blade.php — this is the settings hub with tab navigation -->
     <div class="flex flex-wrap gap-2 mb-8">

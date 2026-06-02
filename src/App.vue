@@ -3,6 +3,7 @@
   <component :is="layout">
     <router-view />
   </component>
+  <ToastContainer />
 </template>
 
 <script setup lang="ts">
@@ -13,6 +14,7 @@ import SuperAdminLayout from '@/components/layouts/SuperAdminLayout.vue'
 import AuthLayout from '@/components/layouts/AuthLayout.vue'
 import GuestLayout from '@/components/layouts/GuestLayout.vue'
 import GlassFilters from '@/components/GlassFilters.vue'
+import ToastContainer from '@/components/ToastContainer.vue'
 
 const route = useRoute()
 const layout = computed(() => {

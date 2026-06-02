@@ -81,6 +81,7 @@
         :saving="saving"
         :saved-steps="quickSavedSteps"
         :step="quickCurrentStep"
+        :disabled-checkin-methods="disabledCheckinMethods"
         v-model="quickForm"
         @save-important="saveQuickImportant"
         @save-general="saveQuickGeneral"
@@ -98,6 +99,7 @@
         :employees="allEmployees"
         :errors="errors"
         :saving="saving"
+        :disabled-checkin-methods="disabledCheckinMethods"
         v-model="fullForm"
         @submit="submitFull"
         @cancel="router.push('/employee')"
@@ -112,6 +114,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { employeeAPI } from '@/api/admin/employees.api'
 import { departmentAPI, type Department } from '@/api/admin/departments.api'
 import { positionAPI, type Position } from '@/api/admin/positions.api'
+import { companyAPI } from '@/api/admin/company.api'
 import EmployeeFormFull from '@/components/employee/EmployeeFormFull.vue'
 import EmployeeFormQuick from '@/components/employee/EmployeeFormQuick.vue'
 
@@ -124,6 +127,14 @@ const errors = reactive<Record<string, string>>({})
 const departments = ref<Department[]>([])
 const positions = ref<Position[]>([])
 const allEmployees = ref<{ id: number; name: string }[]>([])
+const disabledCheckinMethods = ref<string[]>([])
+
+// Map plan feature keys to attendance method values
+const METHOD_FEATURE_MAP: Record<string, string> = {
+  auto_geofence: 'auto_geofence',
+  gps_wifi: 'gps_wifi',
+  qr: 'qr_attendance',
+}
 
 // Quick Create state
 // The employee ID returned after Step 0 (Important Information) is saved
@@ -146,6 +157,8 @@ const quickForm = reactive({
   line_manager_id: '' as number | '',
   work_start_time: '08:00',
   work_end_time: '17:00',
+  late_come_minutes: '' as number | '',
+  early_go_minutes: '' as number | '',
   working_days: [] as string[],
   profile_photo: null as File | null,
   // Step 1 — General Information
@@ -199,6 +212,11 @@ const fullForm = reactive({
   profile_photo: null as File | null,
   identity_card_photo_1: null as File | null,
   identity_card_photo_2: null as File | null,
+  bank_account_number: '',
+  bank_account_name: '',
+  bank_name: '',
+  salary: '' as number | '',
+  khqr_image: null as File | null,
 })
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -206,11 +224,13 @@ function clearErrors() {
   Object.keys(errors).forEach((k) => delete errors[k])
 }
 
-function handleApiErrors(err: any) {
-  const data = err?.response?.data
-  if (data?.errors) {
+function handleApiErrors(err: unknown) {
+  const data = (err as { response?: { data?: Record<string, unknown> } })?.response?.data
+  const apiErrors = data?.errors as Record<string, unknown> | undefined
+
+  if (apiErrors) {
     const normalized = Object.fromEntries(
-      Object.entries(data.errors).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
+      Object.entries(apiErrors).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v]),
     )
     Object.assign(errors, normalized)
 
@@ -220,7 +240,9 @@ function handleApiErrors(err: any) {
       errors.general = firstMessage
     }
   } else {
-    errors.general = data?.message ?? 'Something went wrong. Please try again.'
+    const message = data?.message
+    errors.general =
+      typeof message === 'string' ? message : 'Something went wrong. Please try again.'
   }
 }
 
@@ -230,22 +252,32 @@ async function saveQuickImportant() {
   clearErrors()
   saving.value = true
   try {
-    const payload: Record<string, any> = {
-      name: quickForm.name,
-      gender: quickForm.gender,
-      phone: quickForm.phone,
-      birthday: quickForm.birthday,
-      join_date: quickForm.join_date,
-      role: quickForm.role,
-      work_start_time: quickForm.work_start_time,
-      work_end_time: quickForm.work_end_time,
-      working_days: quickForm.working_days,
+    const fd = new FormData()
+    fd.append('name', quickForm.name)
+    fd.append('gender', quickForm.gender)
+    fd.append('phone', quickForm.phone)
+    fd.append('birthday', quickForm.birthday)
+    fd.append('join_date', quickForm.join_date)
+    fd.append('role', quickForm.role)
+    if (quickForm.work_start_time) fd.append('work_start_time', quickForm.work_start_time)
+    if (quickForm.work_end_time) fd.append('work_end_time', quickForm.work_end_time)
+    if (quickForm.department_id) fd.append('department_id', String(quickForm.department_id))
+    if (quickForm.position_id) fd.append('position_id', String(quickForm.position_id))
+    if (quickForm.line_manager_id) fd.append('line_manager_id', String(quickForm.line_manager_id))
+    if (quickForm.late_come_minutes !== '') {
+      fd.append('late_come_minutes', String(quickForm.late_come_minutes))
     }
-    if (quickForm.department_id) payload.department_id = quickForm.department_id
-    if (quickForm.position_id) payload.position_id = quickForm.position_id
-    if (quickForm.line_manager_id) payload.line_manager_id = quickForm.line_manager_id
+    if (quickForm.early_go_minutes !== '') {
+      fd.append('early_go_minutes', String(quickForm.early_go_minutes))
+    }
+    if (Array.isArray(quickForm.working_days)) {
+      quickForm.working_days.forEach((day) => {
+        if (day) fd.append('working_days[]', day)
+      })
+    }
+    if (quickForm.profile_photo) fd.append('profile_photo', quickForm.profile_photo)
 
-    const res = await employeeAPI.createQuick(payload)
+    const res = await employeeAPI.createQuick(fd)
     quickCreatedEmployeeId.value = res.data.employee?.id ?? res.data.id
 
     // Mark step 0 as saved and advance to step 1
@@ -355,6 +387,9 @@ async function submitFull() {
       'work_start_time',
       'work_end_time',
       'role',
+      'bank_account_number',
+      'bank_account_name',
+      'bank_name',
     ] as const
     textFields.forEach((f) => {
       if (fullForm[f]) fd.append(f, fullForm[f] as string)
@@ -375,6 +410,8 @@ async function submitFull() {
       fd.append('identity_card_photo_1', fullForm.identity_card_photo_1)
     if (fullForm.identity_card_photo_2)
       fd.append('identity_card_photo_2', fullForm.identity_card_photo_2)
+    if (fullForm.salary !== '') fd.append('salary', String(fullForm.salary))
+    if (fullForm.khqr_image) fd.append('khqr_image', fullForm.khqr_image)
 
     await employeeAPI.createFull(fd)
     router.push('/employee')
@@ -395,9 +432,29 @@ onMounted(async () => {
     ])
     departments.value = dRes.data?.data ?? dRes.data ?? []
     positions.value = pRes.data?.data ?? pRes.data ?? []
-    allEmployees.value = (eRes.data?.data ?? []).map((e: any) => ({ id: e.id, name: e.name }))
+    allEmployees.value = (eRes.data?.data ?? []).map((e: { id: number; name: string }) => ({
+      id: e.id,
+      name: e.name,
+    }))
   } catch {
     /* silently fail */
+  }
+
+  // Fetch plan features to determine disabled methods
+  try {
+    const pfRes = await companyAPI.getPlanFeatures()
+    const features = pfRes.data?.features
+    if (features) {
+      const disabled: string[] = []
+      for (const [method, featureKey] of Object.entries(METHOD_FEATURE_MAP)) {
+        if (!features[featureKey]) {
+          disabled.push(method)
+        }
+      }
+      disabledCheckinMethods.value = disabled
+    }
+  } catch {
+    // If API fails, allow all methods (no restrictions)
   }
 })
 </script>

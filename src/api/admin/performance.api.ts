@@ -1,19 +1,27 @@
 import api from '@/api/axios'
+import type {
+  PerformanceEvaluationPayload,
+  PerformanceKpiPayload,
+  PerformanceListParams,
+  PerformanceRow,
+  PerformanceSummary,
+  PerformanceSummaryParams,
+} from '@/types/performance.types'
 
 export const performanceAPI = {
-  evaluate: (payload: { user_id: number; start_date: string; end_date: string; evaluation_period: string }) =>
+  evaluate: (payload: PerformanceEvaluationPayload) =>
     api.post('/admin/performance/evaluate', payload),
-  getSummary: (params: { start_date: string; end_date: string; period: string }) =>
+  getSummary: (params: PerformanceSummaryParams) =>
     api.get('/admin/performance/summary', { params }),
   getKpiCategories: () =>
     api.get('/admin/performance/kpi/categories'),
-  getTopPerformers: (params?: Record<string, any>) =>
+  getTopPerformers: (params?: PerformanceListParams) =>
     api.get('/admin/performance/top-performers', { params }),
-  getNeedsImprovement: (params?: Record<string, any>) =>
+  getNeedsImprovement: (params?: PerformanceListParams) =>
     api.get('/admin/performance/needs-improvement', { params }),
-  getEmployeeHistory: (userId: number, params?: Record<string, any>) =>
+  getEmployeeHistory: (userId: number, params?: { period?: PerformanceSummaryParams['period']; page?: number }) =>
     api.get(`/admin/performance/employee/${userId}/history`, { params }),
-  getDepartment: (deptId: number, params?: Record<string, any>) =>
+  getDepartment: (deptId: number, params?: { start_date: string; end_date: string }) =>
     api.get(`/admin/performance/department/${deptId}`, { params }),
   getById: (id: number) =>
     api.get(`/admin/performance/${id}`),
@@ -22,3 +30,7 @@ export const performanceAPI = {
   delete: (id: number) =>
     api.delete(`/admin/performance/${id}`),
 }
+
+export type PerformanceSummaryResponse = PerformanceSummary & { data?: PerformanceSummary }
+export type PerformanceListResponse = { data?: PerformanceRow[]; top_performers?: PerformanceRow[]; needs_improvement?: PerformanceRow[] }
+export type PerformanceKpiResponse = { categories?: string[]; descriptions?: Record<string, string>; data?: PerformanceKpiPayload }

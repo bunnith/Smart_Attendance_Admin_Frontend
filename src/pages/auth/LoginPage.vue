@@ -132,7 +132,7 @@ import { useAuthStore } from '@/stores/auth.store'
 const router = useRouter()
 const authStore = useAuthStore()
 const loading = ref(false)
-const form = reactive({ email: 'bunnithafk@gmail.com', password: '', remember: false })
+const form = reactive({ email: '', password: '', remember: false })
 
 async function handleLogin() {
   loading.value = true

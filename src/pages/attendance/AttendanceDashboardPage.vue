@@ -1,8 +1,20 @@
 <template>
   <div class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold">Attendance Dashboard</h1>
-      <p class="text-sm opacity-50 mt-1">Today's attendance overview &amp; analytics</p>
+    <div class="flex items-start justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold">Attendance Dashboard</h1>
+        <p class="text-sm opacity-50 mt-1">Today's attendance overview &amp; analytics</p>
+      </div>
+      <div
+        class="flex items-center gap-1.5 text-xs font-medium"
+        :class="isConnected ? 'text-emerald-400' : 'text-amber-400'"
+      >
+        <span
+          class="w-2 h-2 rounded-full"
+          :class="isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"
+        ></span>
+        {{ isConnected ? 'Live' : 'Auto-refresh' }}
+      </div>
     </div>
 
     <!-- Summary Cards -->
@@ -170,7 +182,7 @@
             >
               <span
                 class="w-5 h-5 rounded-full bg-green-500/20 text-green-400 text-[10px] font-bold flex items-center justify-center"
-                >{{ i + 1 }}</span
+                >{{ Number(i) + 1 }}</span
               >
               <span class="text-sm flex-1 truncate">{{ emp.name }}</span>
               <span class="text-xs text-green-400">{{ emp.on_time_rate }}%</span>
@@ -190,7 +202,7 @@
             >
               <span
                 class="w-5 h-5 rounded-full bg-red-500/20 text-red-400 text-[10px] font-bold flex items-center justify-center"
-                >{{ i + 1 }}</span
+                >{{ Number(i) + 1 }}</span
               >
               <span class="text-sm flex-1 truncate">{{ emp.name }}</span>
               <span class="text-xs text-red-400">{{ emp.late_count }}x</span>
@@ -268,14 +280,24 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { attendanceAPI } from '@/api/admin/attendance.api'
 import { liveAPI } from '@/api/admin/live.api'
+import { useAuthStore } from '@/stores/auth.store'
+import { startAttendanceRealtime } from '@/services/attendanceRealtime'
 
 const today = ref<any>({})
 const insights = ref<any>({})
 const feed = ref<any[]>([])
 const insightPeriod = ref('weekly')
+const isConnected = ref(false)
+
+const authStore = useAuthStore()
+
+let stopRealtime: (() => void) | null = null
+let refreshTimer: ReturnType<typeof setTimeout> | null = null
+let refreshing = false
+let fallbackBusy = false
 
 function statusClass(status: string) {
   if (status === 'present') return 'bg-green-500/20 text-green-300'
@@ -293,14 +315,70 @@ async function fetchInsights() {
   }
 }
 
-onMounted(async () => {
+async function loadTodayAndFeed() {
+  if (refreshing) {
+    return
+  }
+
+  refreshing = true
   try {
     const [todayRes, feedRes] = await Promise.all([attendanceAPI.getToday(), liveAPI.getFeed(10)])
     today.value = todayRes.data
     feed.value = feedRes.data?.feed || []
+  } finally {
+    refreshing = false
+  }
+}
+
+function queueReload() {
+  if (refreshTimer) {
+    clearTimeout(refreshTimer)
+  }
+
+  refreshTimer = setTimeout(() => {
+    void loadTodayAndFeed()
+    void fetchInsights()
+  }, 300)
+}
+
+onMounted(async () => {
+  try {
+    await loadTodayAndFeed()
   } catch {
     /* */
   }
-  fetchInsights()
+  await fetchInsights()
+
+  stopRealtime = startAttendanceRealtime({
+    companyId: authStore.user?.company_id,
+    onCheckIn: queueReload,
+    onCheckOut: queueReload,
+    onFallbackTick: async () => {
+      if (fallbackBusy) {
+        return
+      }
+
+      fallbackBusy = true
+      try {
+        await loadTodayAndFeed()
+        await fetchInsights()
+      } finally {
+        fallbackBusy = false
+      }
+    },
+    onConnectionChange: (connected) => {
+      isConnected.value = connected
+    },
+  })
+})
+
+onUnmounted(() => {
+  stopRealtime?.()
+  stopRealtime = null
+
+  if (refreshTimer) {
+    clearTimeout(refreshTimer)
+    refreshTimer = null
+  }
 })
 </script>

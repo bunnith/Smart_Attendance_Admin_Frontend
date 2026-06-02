@@ -15,13 +15,7 @@ export interface ExportParams {
 
 export const reportAPI = {
 
-  /**
-   * GET /admin/attendance/report
-   * Used by ReportingTab.vue "Generate Report" button.
-   *
-   * Backend validates: start_date, end_date (both nullable)
-   * Returns: { start_date, end_date, summary, data: [...per-employee rows] }
-   */
+
   attendanceReport: (params: { start_date?: string; end_date?: string;[key: string]: any }) =>
     api.get('/admin/attendance/report', { params }),
 

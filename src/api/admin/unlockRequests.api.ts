@@ -17,12 +17,12 @@ export interface UnlockRequest {
 
 export const unlockRequestAPI = {
   // Company Admin
-  getAll: () =>
-    api.get('/admin/holidays/unlock-requests'),
+  getAll: () => api.get('/admin/holidays/unlock-requests'),
 
   submit: (payload: { year: number; reason: string }) =>
     api.post('/admin/holidays/unlock-requests', payload),
 
-  getById: (id: number) =>
-    api.get(`/admin/holidays/unlock-requests/${id}`),
+  getById: (id: number) => api.get(`/admin/holidays/unlock-requests/${id}`),
+
+  cancel: (id: number) => api.delete(`/admin/holidays/unlock-requests/${id}`),
 }

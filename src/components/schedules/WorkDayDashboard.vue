@@ -186,6 +186,7 @@
       <!-- Group buttons (right side) -->
       <div class="flex items-center gap-2">
         <button
+          @click="openEditGroupModal"
           class="px-3 py-1.5 rounded-lg bg-blue-600/20 border border-blue-500/30 text-blue-400 text-xs font-medium hover:bg-blue-600/30 transition flex items-center gap-1.5"
         >
           <svg
@@ -203,8 +204,11 @@
           </svg>
           Edit Group
         </button>
+        <!-- NOTE: The groupByDept toggle for the table is separate.
+    If you want the button to BOTH open the modal AND toggle grouping,
+    change to: @click="showGroupByDeptModal = true; groupByDept = true" -->
         <button
-          @click="groupByDept = !groupByDept"
+          @click="showGroupByDeptModal = true"
           class="px-3 py-1.5 rounded-lg bg-blue-600/20 border border-blue-500/30 text-blue-400 text-xs font-medium hover:bg-blue-600/30 transition flex items-center gap-1.5"
         >
           <svg
@@ -346,7 +350,12 @@
                     :key="row.employee_id"
                     class="border-b border-white/5 hover:bg-white/3 transition"
                   >
-                    <EmployeeScheduleRow :row="row" :day-headers="dayHeaders" :index="idx + 1" />
+                    <EmployeeScheduleRow
+                      :row="row"
+                      :day-headers="dayHeaders"
+                      :index="idx + 1"
+                      @edit="openEditModal"
+                    />
                   </tr>
                 </template>
               </template>
@@ -362,6 +371,7 @@
                     :row="row"
                     :day-headers="dayHeaders"
                     :index="idx + 1 + (currentPage - 1) * filters.per_page"
+                    @edit="openEditModal"
                   />
                 </tr>
               </template>
@@ -401,14 +411,36 @@
         </div>
       </div>
     </div>
+    <EmployeeScheduleEditModal
+      v-model="showEditModal"
+      :employee="editingEmployee"
+      :day-headers="dayHeaders"
+      @saved="onScheduleSaved"
+    />
+    <EditGroupModal
+      v-model="showEditGroupModal"
+      :employees="allEmployees"
+      @saved="onScheduleSaved"
+    />
+
+    <GroupByDeptModal
+      v-model="showGroupByDeptModal"
+      :departments="departments"
+      @saved="onScheduleSaved"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { type DashboardEmployee } from '@/api/admin/schedules.api'
+import EmployeeScheduleEditModal from './EmployeeScheduleEditModal.vue'
 import { format, addDays, startOfWeek, parseISO } from 'date-fns'
 import { useScheduleDashboard } from '@/composables/useSchedules'
 import EmployeeScheduleRow from './EmployeeScheduleRow.vue'
+import { employeeAPI } from '@/api/admin/employees.api'
+import EditGroupModal from './EditGroupModal.vue'
+import GroupByDeptModal from './GroupByDeptModal.vue'
 
 // Props
 defineProps<{
@@ -429,6 +461,41 @@ const {
   goToPage,
   clearFilters,
 } = useScheduleDashboard()
+
+// Edit modal
+const showEditModal = ref(false)
+const editingEmployee = ref<DashboardEmployee | null>(null)
+
+function openEditModal(employee: DashboardEmployee) {
+  editingEmployee.value = employee
+  showEditModal.value = true
+}
+
+async function onScheduleSaved() {
+  await loadDashboard()
+}
+
+// Edit Group modal
+const showEditGroupModal = ref(false)
+const allEmployees = ref<{ id: number; name: string; staff_id?: string | null }[]>([])
+
+// Group By Dept modal
+const showGroupByDeptModal = ref(false)
+
+// Load all employees for the Edit Group picker (once)
+async function openEditGroupModal() {
+  if (!allEmployees.value.length) {
+    try {
+      const res = await employeeAPI.getAll({ per_page: 500 })
+      allEmployees.value = (res.data?.data ?? []).map((e: any) => ({
+        id: e.id,
+        name: e.name,
+        staff_id: e.staff_id ?? null,
+      }))
+    } catch {}
+  }
+  showEditGroupModal.value = true
+}
 
 // Week navigation
 function prevWeek() {

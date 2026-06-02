@@ -55,8 +55,40 @@
       {{ successMessage }}
     </div>
 
+    <div
+      v-if="errorMessage"
+      class="mb-4 p-3 rounded-xl bg-red-500/20 border border-red-500/30 text-red-300 text-sm flex items-center gap-2"
+    >
+      <svg
+        class="w-4 h-4 shrink-0"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke-width="2"
+        stroke="currentColor"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"
+        />
+      </svg>
+      {{ errorMessage }}
+    </div>
+
+    <!-- Loading State -->
+    <div v-if="loading" class="flex justify-center py-12">
+      <svg class="animate-spin w-8 h-8 opacity-60" fill="none" viewBox="0 0 24 24">
+        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
+        <path
+          class="opacity-75"
+          fill="currentColor"
+          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+        />
+      </svg>
+    </div>
+
     <!-- Section List -->
-    <div v-if="sections.length" class="space-y-3 mb-6">
+    <div v-else-if="sections.length" class="space-y-3 mb-6">
       <div
         v-for="(section, idx) in sections"
         :key="section.id"
@@ -104,7 +136,7 @@
               section.section_key
             }}</span>
             <span
-              v-if="!section.visible"
+              v-if="!section.is_visible"
               class="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300"
               >Hidden</span
             >
@@ -114,7 +146,7 @@
         <!-- Thumbnail -->
         <img
           v-if="section.image"
-          :src="section.image"
+          :src="getImageUrl(section.image)"
           class="w-10 h-10 rounded-lg object-cover border border-white/10"
         />
         <span
@@ -126,8 +158,8 @@
         <div class="flex items-center gap-1">
           <button
             type="button"
-            @click="section.visible = !section.visible"
-            :class="section.visible ? 'text-emerald-400' : 'text-gray-500'"
+            @click="toggleVisibility(section)"
+            :class="section.is_visible ? 'text-emerald-400' : 'text-gray-500'"
             class="p-1.5 rounded-lg hover:bg-white/10 transition"
           >
             <svg
@@ -138,19 +170,19 @@
               stroke="currentColor"
             >
               <path
-                v-if="section.visible"
+                v-if="section.is_visible"
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z"
               />
               <path
-                v-if="section.visible"
+                v-if="section.is_visible"
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"
               />
               <path
-                v-if="!section.visible"
+                v-if="!section.is_visible"
                 stroke-linecap="round"
                 stroke-linejoin="round"
                 d="M3.98 8.223A10.477 10.477 0 0 0 1.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.451 10.451 0 0 1 12 4.5c4.756 0 8.773 3.162 10.065 7.498a10.522 10.522 0 0 1-4.293 5.774M6.228 6.228 3 3m3.228 3.228 3.65 3.65m7.894 7.894L21 21m-3.228-3.228-3.65-3.65m0 0a3 3 0 1 0-4.243-4.243m4.242 4.242L9.88 9.88"
@@ -200,7 +232,7 @@
     </div>
 
     <!-- Empty State -->
-    <div v-else class="flex flex-col items-center justify-center py-16 opacity-40">
+    <div v-else-if="!loading" class="flex flex-col items-center justify-center py-16 opacity-40">
       <svg
         class="w-12 h-12 mb-3"
         fill="none"
@@ -310,7 +342,7 @@
             <label class="flex items-center gap-3 cursor-pointer">
               <input
                 type="checkbox"
-                v-model="editing.visible"
+                v-model="editing.is_visible"
                 class="w-4 h-4 rounded border-white/30 bg-white/10 text-blue-500"
               />
               <span class="text-sm">Visible</span>
@@ -325,8 +357,24 @@
               </button>
               <button
                 type="submit"
-                class="px-6 py-2.5 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-500 transition shadow-lg"
+                :disabled="saving"
+                class="px-6 py-2.5 rounded-xl bg-blue-600 text-white font-medium hover:bg-blue-500 transition shadow-lg disabled:opacity-50 flex items-center gap-2"
               >
+                <svg v-if="saving" class="animate-spin w-4 h-4" fill="none" viewBox="0 0 24 24">
+                  <circle
+                    class="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    stroke-width="4"
+                  />
+                  <path
+                    class="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
+                  />
+                </svg>
                 Save
               </button>
             </div>
@@ -338,77 +386,167 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { settingsApi } from '@/api/settings.api'
 
 interface Section {
   id: number
   section_key: string
   sort_order: number
-  title: string
-  subtitle: string
-  body: string
-  image: string
-  video_url: string
-  button_text: string
-  button_url: string
-  visible: boolean
+  title: string | null
+  subtitle: string | null
+  body: string | null
+  image: string | null
+  video_url: string | null
+  button_text: string | null
+  button_url: string | null
+  is_visible: boolean
 }
 
 const sections = ref<Section[]>([])
-const editing = ref<Section | null>(null)
+const editing = ref<(Section & { image_file?: File | null }) | null>(null)
 const successMessage = ref('')
+const errorMessage = ref('')
+const loading = ref(false)
+const saving = ref(false)
+
+async function fetchSections() {
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    const res = await settingsApi.getLandingSections()
+    sections.value = res.data
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message || 'Failed to load sections'
+    console.error('Failed to fetch sections:', e)
+  } finally {
+    loading.value = false
+  }
+}
 
 function addSection() {
-  const s: Section = {
-    id: Date.now(),
+  editing.value = {
+    id: 0, // 0 indicates new section
     section_key: '',
     sort_order: sections.value.length + 1,
     title: '',
     subtitle: '',
     body: '',
-    image: '',
+    image: null,
     video_url: '',
     button_text: '',
     button_url: '',
-    visible: true,
+    is_visible: true,
+    image_file: null,
   }
-  editing.value = s
 }
 
 function editSection(s: Section) {
-  editing.value = { ...s }
+  editing.value = { ...s, image_file: null }
 }
 
-function moveUp(idx: number) {
+async function moveUp(idx: number) {
   if (idx === 0) return
-  const arr = sections.value
-  ;[arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]]
-}
-function moveDown(idx: number) {
-  if (idx === sections.value.length - 1) return
-  const arr = sections.value
-  ;[arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]]
+  const section = sections.value[idx]
+  try {
+    await settingsApi.moveLandingSectionUp(section.id)
+    await fetchSections()
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message || 'Failed to move section'
+  }
 }
 
-function removeSection(idx: number) {
-  sections.value.splice(idx, 1)
+async function moveDown(idx: number) {
+  if (idx === sections.value.length - 1) return
+  const section = sections.value[idx]
+  try {
+    await settingsApi.moveLandingSectionDown(section.id)
+    await fetchSections()
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message || 'Failed to move section'
+  }
+}
+
+async function toggleVisibility(section: Section) {
+  try {
+    const res = await settingsApi.toggleLandingSectionVisibility(section.id)
+    section.is_visible = res.data.is_visible
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message || 'Failed to toggle visibility'
+  }
+}
+
+async function removeSection(idx: number) {
+  const section = sections.value[idx]
+  try {
+    await settingsApi.deleteLandingSection(section.id)
+    sections.value.splice(idx, 1)
+    successMessage.value = 'Section deleted!'
+    setTimeout(() => (successMessage.value = ''), 3000)
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message || 'Failed to delete section'
+  }
 }
 
 function onImageChange(e: Event) {
   const file = (e.target as HTMLInputElement).files?.[0]
-  if (file && editing.value) editing.value.image = URL.createObjectURL(file)
+  if (file && editing.value) {
+    editing.value.image_file = file
+    // Show preview
+    editing.value.image = URL.createObjectURL(file)
+  }
 }
 
-function saveSection() {
+async function saveSection() {
   if (!editing.value) return
-  const idx = sections.value.findIndex((s) => s.id === editing.value!.id)
-  if (idx >= 0) {
-    sections.value[idx] = { ...editing.value }
-  } else {
-    sections.value.push({ ...editing.value })
+
+  saving.value = true
+  errorMessage.value = ''
+
+  try {
+    const formData = new FormData()
+    formData.append('section_key', editing.value.section_key)
+    formData.append('sort_order', String(editing.value.sort_order))
+    formData.append('is_visible', editing.value.is_visible ? '1' : '0')
+
+    if (editing.value.title) formData.append('title', editing.value.title)
+    if (editing.value.subtitle) formData.append('subtitle', editing.value.subtitle)
+    if (editing.value.body) formData.append('body', editing.value.body)
+    if (editing.value.video_url) formData.append('video_url', editing.value.video_url)
+    if (editing.value.button_text) formData.append('button_text', editing.value.button_text)
+    if (editing.value.button_url) formData.append('button_url', editing.value.button_url)
+    if (editing.value.image_file) formData.append('image_upload', editing.value.image_file)
+
+    if (editing.value.id) {
+      // Update existing section - need to use POST with _method override for file uploads
+      formData.append('_method', 'PUT')
+      await settingsApi.updateLandingSection(editing.value.id, formData)
+    } else {
+      // Create new section
+      await settingsApi.createLandingSection(formData)
+    }
+
+    editing.value = null
+    successMessage.value = 'Section saved!'
+    setTimeout(() => (successMessage.value = ''), 3000)
+    await fetchSections()
+  } catch (e: any) {
+    errorMessage.value = e.response?.data?.message || 'Failed to save section'
+    console.error('Failed to save section:', e)
+  } finally {
+    saving.value = false
   }
-  editing.value = null
-  successMessage.value = 'Section saved!'
-  setTimeout(() => (successMessage.value = ''), 3000)
 }
+
+// Get full image URL
+function getImageUrl(path: string | null): string {
+  if (!path) return ''
+  if (path.startsWith('blob:') || path.startsWith('http')) return path
+  // Assuming Laravel storage URL
+  return `/storage/${path}`
+}
+
+onMounted(() => {
+  fetchSections()
+})
 </script>

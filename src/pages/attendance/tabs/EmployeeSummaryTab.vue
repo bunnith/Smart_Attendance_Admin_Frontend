@@ -187,7 +187,8 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { attendanceAPI } from '@/api/admin/attendance.api'
-import { employeeAPI, type Employee } from '@/api/admin/employees.api'
+import type { Employee } from '@/api/admin/employees.api'
+import { getCachedEmployees } from '@/composables/useCachedAdminOptions'
 
 const employees = ref<Employee[]>([])
 const selectedEmployeeId = ref<number | ''>('')
@@ -197,8 +198,7 @@ const summary = ref<any>(null)
 
 onMounted(async () => {
   try {
-    const res = await employeeAPI.getAll({ per_page: 200 })
-    employees.value = res.data?.data ?? res.data ?? []
+    employees.value = await getCachedEmployees()
   } catch {
     employees.value = []
   }
@@ -209,8 +209,17 @@ async function loadSummary() {
   loading.value = true
   summary.value = null
   try {
+    // const res = await attendanceAPI.getEmployeeSummary(Number(selectedEmployeeId.value), {
+    //   month: selectedMonth.value,
+    // })
+    // If backend expects from_date/to_date, compute them:
+    const [year, month] = selectedMonth.value.split('-')
+    const fromDate = `${year}-${month}-01`
+    const lastDay = new Date(Number(year), Number(month), 0).getDate()
+    const toDate = `${year}-${month}-${String(lastDay).padStart(2, '0')}`
     const res = await attendanceAPI.getEmployeeSummary(Number(selectedEmployeeId.value), {
-      month: selectedMonth.value,
+      from_date: fromDate,
+      to_date: toDate,
     })
     summary.value = res.data?.data ?? res.data
   } catch {

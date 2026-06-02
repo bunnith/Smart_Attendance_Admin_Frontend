@@ -378,7 +378,7 @@
         </FormField>
 
         <FormField label="Check in/out Mode" :error="errors.checkin_mode">
-          <CheckinModeSelect v-model="form.checkin_mode" />
+          <CheckinModeSelect v-model="form.checkin_mode" :disabled-methods="disabledCheckinMethods" />
         </FormField>
 
         <FormField label="End Probation Date" :error="errors.end_probation_date">
@@ -633,6 +633,7 @@ const props = defineProps<{
   employees: { id: number; name: string }[]
   errors: Record<string, string>
   saving: boolean
+  disabledCheckinMethods?: string[]
   // Which steps have been saved (so checkmarks appear)
   savedSteps?: number[]
   // Allows parent to force step navigation after a successful save

@@ -48,7 +48,14 @@
           </tr>
         </thead>
         <tbody>
+          <tr v-if="loading" class="border-b border-white/5">
+            <td colspan="5" class="px-4 py-8 text-center opacity-60">Loading...</td>
+          </tr>
+          <tr v-else-if="error" class="border-b border-white/5">
+            <td colspan="5" class="px-4 py-8 text-center text-red-400">{{ error }}</td>
+          </tr>
           <tr
+            v-else
             v-for="n in notifications"
             :key="n.id"
             class="border-b border-white/5 hover:bg-white/5 transition-colors"
@@ -59,13 +66,13 @@
             </td>
             <td class="px-4 py-3">
               <span
-                :class="audienceBadge(n.target)"
+                :class="audienceBadge(n.target_role)"
                 class="px-2 py-0.5 rounded-full text-xs font-medium"
-                >{{ n.target }}</span
+                >{{ targetDisplayMap[n.target_role] || n.target_role }}</span
               >
             </td>
-            <td class="px-4 py-3 opacity-60">{{ n.recipients }}</td>
-            <td class="px-4 py-3 opacity-60">{{ n.sent_at }}</td>
+            <td class="px-4 py-3 opacity-60">{{ n.recipients_count }}</td>
+            <td class="px-4 py-3 opacity-60">{{ formatDate(n.created_at) }}</td>
             <td class="px-4 py-3 text-right">
               <button
                 @click="confirmDelete(n)"
@@ -90,7 +97,7 @@
         </tbody>
       </table>
       <div
-        v-if="notifications.length === 0"
+        v-if="!loading && !error && notifications.length === 0"
         class="flex flex-col items-center justify-center py-16 opacity-40"
       >
         <svg
@@ -141,12 +148,12 @@
             <div>
               <label class="block text-sm font-medium mb-1 opacity-80">Target Audience</label>
               <select
-                v-model="newNotification.target"
+                v-model="newNotification.target_role"
                 class="w-full px-4 py-3 rounded-xl bg-white/10 border border-white/20 text-inherit outline-none appearance-none"
               >
-                <option value="Users">Users</option>
-                <option value="Admins">Admins</option>
-                <option value="Everyone">Everyone</option>
+                <option v-for="opt in targetOptions" :key="opt.value" :value="opt.value">
+                  {{ opt.label }}
+                </option>
               </select>
             </div>
             <div class="flex justify-end gap-3 pt-2">
@@ -249,15 +256,27 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
+import { settingsApi } from '@/api/settings.api'
 
 interface Notification {
   id: number
   title: string
   message: string
-  target: string
-  recipients: number
-  sent_at: string
+  target_role: string
+  recipients_count: number
+  created_at: string
+  sender?: {
+    id: number
+    name: string
+  }
+}
+
+interface PaginatedResponse {
+  data: Notification[]
+  current_page: number
+  last_page: number
+  total: number
 }
 
 const notifications = ref<Notification[]>([])
@@ -265,35 +284,97 @@ const showCreate = ref(false)
 const sending = ref(false)
 const deleting = ref(false)
 const deleteTarget = ref<Notification | null>(null)
+const loading = ref(false)
+const error = ref('')
+const currentPage = ref(1)
+const lastPage = ref(1)
+const allowedTargets = ref<string[]>(['user'])
 
-const newNotification = reactive({ title: '', message: '', target: 'Users' })
+const newNotification = reactive({ title: '', message: '', target_role: 'user' })
+
+// Map backend target_role to display label
+const targetDisplayMap: Record<string, string> = {
+  user: 'Users',
+  admin: 'Admins',
+  all: 'Everyone',
+}
+
+// Map display label to backend target_role
+const targetApiMap: Record<string, string> = {
+  Users: 'user',
+  Admins: 'admin',
+  Everyone: 'all',
+}
+
+const targetOptions = computed(() => {
+  return allowedTargets.value.map((t) => ({
+    value: t,
+    label: targetDisplayMap[t] || t,
+  }))
+})
 
 function audienceBadge(target: string) {
-  if (target === 'Users') return 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
-  if (target === 'Admins') return 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+  if (target === 'user') return 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+  if (target === 'admin') return 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
   return 'bg-purple-500/20 text-purple-300 border border-purple-500/30'
+}
+
+function formatDate(dateStr: string) {
+  return new Date(dateStr).toLocaleString()
 }
 
 function confirmDelete(n: Notification) {
   deleteTarget.value = n
 }
 
+async function fetchAllowedTargets() {
+  try {
+    const res = await settingsApi.getAllowedTargets()
+    allowedTargets.value = res.data.targets || ['user']
+    // Set default target to first allowed
+    if (allowedTargets.value.length > 0) {
+      newNotification.target_role = allowedTargets.value[0]
+    }
+  } catch (e) {
+    console.error('Failed to fetch allowed targets:', e)
+  }
+}
+
+async function fetchNotifications(page = 1) {
+  loading.value = true
+  error.value = ''
+  try {
+    const res = await settingsApi.getNotifications(page)
+    const data = res.data as PaginatedResponse
+    notifications.value = data.data
+    currentPage.value = data.current_page
+    lastPage.value = data.last_page
+  } catch (e: any) {
+    error.value = e.response?.data?.message || 'Failed to load notifications'
+    console.error('Failed to fetch notifications:', e)
+  } finally {
+    loading.value = false
+  }
+}
+
 async function createBroadcast() {
   sending.value = true
+  error.value = ''
   try {
-    /* TODO: API POST /api/admin/broadcast-notifications */
-    notifications.value.unshift({
-      id: Date.now(),
+    await settingsApi.sendNotification({
       title: newNotification.title,
       message: newNotification.message,
-      target: newNotification.target,
-      recipients: 0,
-      sent_at: new Date().toLocaleString(),
+      target_role: newNotification.target_role,
     })
     newNotification.title = ''
     newNotification.message = ''
-    newNotification.target = 'Users'
+    newNotification.target_role = allowedTargets.value[0] || 'user'
     showCreate.value = false
+    // Refresh list
+    await fetchNotifications(1)
+  } catch (e: any) {
+    error.value = e.response?.data?.message || 'Failed to send notification'
+    console.error('Failed to create broadcast:', e)
   } finally {
     sending.value = false
   }
@@ -302,12 +383,21 @@ async function createBroadcast() {
 async function deleteBroadcast() {
   if (!deleteTarget.value) return
   deleting.value = true
+  error.value = ''
   try {
-    /* TODO: API DELETE /api/admin/broadcast-notifications/:id */
-    notifications.value = notifications.value.filter((n) => n.id !== deleteTarget.value!.id)
+    await settingsApi.deleteNotification(deleteTarget.value.id)
     deleteTarget.value = null
+    // Refresh list
+    await fetchNotifications(currentPage.value)
+  } catch (e: any) {
+    error.value = e.response?.data?.message || 'Failed to delete notification'
+    console.error('Failed to delete broadcast:', e)
   } finally {
     deleting.value = false
   }
 }
+
+onMounted(async () => {
+  await Promise.all([fetchAllowedTargets(), fetchNotifications()])
+})
 </script>

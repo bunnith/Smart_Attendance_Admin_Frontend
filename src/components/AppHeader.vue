@@ -86,30 +86,111 @@
 
         <div class="h-6 w-px bg-white/10"></div>
 
-        <!-- Notification Bell -->
-        <button
-          class="relative p-2 rounded-xl hover:bg-white/8 transition opacity-60 hover:opacity-100"
-          title="Notifications"
-        >
-          <svg
-            class="w-5 h-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke-width="2"
-            stroke="currentColor"
+        <!-- Notification Bell with Dropdown -->
+        <div class="relative" ref="notifDropdownRef">
+          <button
+            @click="toggleNotifDropdown"
+            class="relative p-2 rounded-xl hover:bg-white/8 transition opacity-60 hover:opacity-100"
+            title="Notifications"
+            id="notification-bell"
           >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"
-            />
-          </svg>
-          <span
-            v-if="notificationCount > 0"
-            class="absolute top-1 right-1 w-4 h-4 bg-red-500 rounded-full text-[9px] font-bold text-white flex items-center justify-center"
-            >{{ notificationCount }}</span
-          >
-        </button>
+            <svg
+              class="w-5 h-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke-width="2"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"
+              />
+            </svg>
+            <span
+              v-if="notificationCount > 0"
+              class="absolute top-1 right-1 w-4 h-4 bg-red-500 rounded-full text-[9px] font-bold text-white flex items-center justify-center animate-pulse"
+              >{{ notificationCount > 99 ? '99+' : notificationCount }}</span
+            >
+          </button>
+
+          <!-- Notification Dropdown -->
+          <Transition name="dropdown">
+            <div
+              v-if="showNotifDropdown"
+              class="absolute right-0 top-12 w-96 max-h-[480px] bg-[var(--glass-bg,rgba(15,20,35,0.95))] border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50"
+            >
+              <!-- Header -->
+              <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+                <h3 class="font-semibold text-sm">Notifications</h3>
+                <button
+                  v-if="notificationCount > 0"
+                  @click="handleMarkAllRead"
+                  class="text-xs text-blue-400 hover:text-blue-300 transition"
+                >
+                  Mark all read
+                </button>
+              </div>
+
+              <!-- Loading -->
+              <div v-if="loadingNotif" class="flex items-center justify-center py-12">
+                <div
+                  class="w-6 h-6 border-2 border-blue-400 border-t-transparent rounded-full animate-spin"
+                ></div>
+              </div>
+
+              <!-- Empty State -->
+              <div
+                v-else-if="notifications.length === 0"
+                class="flex flex-col items-center justify-center py-12 text-white/40"
+              >
+                <svg
+                  class="w-10 h-10 mb-3 opacity-30"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke-width="1.5"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0"
+                  />
+                </svg>
+                <p class="text-sm">No notifications yet</p>
+              </div>
+
+              <!-- Notification List -->
+              <div v-else class="overflow-y-auto max-h-[360px] divide-y divide-white/5">
+                <div
+                  v-for="notif in notifications"
+                  :key="notif.id"
+                  @click="handleNotifClick(notif)"
+                  class="px-5 py-3.5 hover:bg-white/5 transition cursor-pointer flex gap-3"
+                  :class="{ 'opacity-50': notif.is_read }"
+                >
+                  <!-- Icon -->
+                  <div
+                    class="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center text-sm"
+                    :class="getNotifIconClass(notif.type)"
+                  >
+                    {{ getNotifIcon(notif.type) }}
+                  </div>
+                  <!-- Content -->
+                  <div class="flex-1 min-w-0">
+                    <p class="text-sm font-medium truncate">{{ notif.title }}</p>
+                    <p class="text-xs opacity-60 truncate mt-0.5">{{ notif.body }}</p>
+                    <p class="text-[10px] opacity-40 mt-1">{{ timeAgo(notif.created_at) }}</p>
+                  </div>
+                  <!-- Unread dot -->
+                  <div v-if="!notif.is_read" class="shrink-0 mt-1.5">
+                    <div class="w-2 h-2 bg-blue-400 rounded-full"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Transition>
+        </div>
 
         <div class="h-6 w-px bg-white/10"></div>
 
@@ -141,6 +222,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '@/stores/auth.store'
+import { adminNotificationsApi } from '@/api/admin/notifications.api'
 
 const authStore = useAuthStore()
 
@@ -150,8 +232,13 @@ const currentDate = ref('')
 const timezone = ref('Asia/Phnom_Penh')
 const isDark = ref(true)
 const notificationCount = ref(0)
+const showNotifDropdown = ref(false)
+const loadingNotif = ref(false)
+const notifications = ref<any[]>([])
+const notifDropdownRef = ref<HTMLElement | null>(null)
 
 let timer: ReturnType<typeof setInterval> | null = null
+let pollTimer: ReturnType<typeof setInterval> | null = null
 
 const userInitial = computed(() => authStore.user?.name?.charAt(0).toUpperCase() ?? '?')
 
@@ -177,12 +264,136 @@ function toggleTheme() {
   document.documentElement.setAttribute('data-theme', isDark.value ? 'dark' : 'light')
 }
 
+// ────────── Notification Logic ──────────
+async function fetchUnreadCount() {
+  try {
+    const { data } = await adminNotificationsApi.getUnreadCount()
+    notificationCount.value = data.unread_count ?? 0
+  } catch {
+    // Silently fail — not critical
+  }
+}
+
+async function fetchNotifications() {
+  loadingNotif.value = true
+  try {
+    const { data } = await adminNotificationsApi.getNotifications({ per_page: 15 })
+    notifications.value = data.data ?? []
+  } catch {
+    notifications.value = []
+  } finally {
+    loadingNotif.value = false
+  }
+}
+
+function toggleNotifDropdown() {
+  showNotifDropdown.value = !showNotifDropdown.value
+  if (showNotifDropdown.value) {
+    fetchNotifications()
+  }
+}
+
+async function handleMarkAllRead() {
+  try {
+    await adminNotificationsApi.markAllRead()
+    notificationCount.value = 0
+    notifications.value = notifications.value.map((n) => ({ ...n, is_read: true }))
+  } catch {
+    // Ignore
+  }
+}
+
+async function handleNotifClick(notif: any) {
+  if (!notif.is_read) {
+    try {
+      await adminNotificationsApi.markRead(notif.id)
+      notif.is_read = true
+      notificationCount.value = Math.max(0, notificationCount.value - 1)
+    } catch {
+      // Ignore
+    }
+  }
+}
+
+function getNotifIcon(type: string): string {
+  const icons: Record<string, string> = {
+    new_leave_request: '📋',
+    leave_approved: '✅',
+    leave_rejected: '❌',
+    overtime_request: '⏰',
+    overtime_approved: '✅',
+    checkin_confirmed: '📍',
+    late_arrival: '⚠️',
+    geofence_violation: '🚨',
+    absent_alert: '🔴',
+    daily_summary: '📊',
+    broadcast: '📢',
+    announcement: '📢',
+    new_device_login: '📱',
+  }
+  return icons[type] || '🔔'
+}
+
+function getNotifIconClass(type: string): string {
+  const classes: Record<string, string> = {
+    new_leave_request: 'bg-amber-500/20',
+    leave_approved: 'bg-green-500/20',
+    leave_rejected: 'bg-red-500/20',
+    late_arrival: 'bg-orange-500/20',
+    geofence_violation: 'bg-red-500/20',
+    absent_alert: 'bg-red-500/20',
+    broadcast: 'bg-blue-500/20',
+    announcement: 'bg-blue-500/20',
+  }
+  return classes[type] || 'bg-white/10'
+}
+
+function timeAgo(dateStr: string): string {
+  const now = new Date()
+  const date = new Date(dateStr)
+  const diffMs = now.getTime() - date.getTime()
+  const diffMin = Math.floor(diffMs / 60000)
+  if (diffMin < 1) return 'Just now'
+  if (diffMin < 60) return `${diffMin}m ago`
+  const diffHr = Math.floor(diffMin / 60)
+  if (diffHr < 24) return `${diffHr}h ago`
+  const diffDay = Math.floor(diffHr / 24)
+  if (diffDay < 7) return `${diffDay}d ago`
+  return date.toLocaleDateString()
+}
+
+function handleClickOutside(event: MouseEvent) {
+  if (notifDropdownRef.value && !notifDropdownRef.value.contains(event.target as Node)) {
+    showNotifDropdown.value = false
+  }
+}
+
 onMounted(() => {
   tick()
   timer = setInterval(tick, 1000)
+
+  // Fetch unread count on mount and poll every 30s (cPanel-friendly, no WebSocket needed)
+  fetchUnreadCount()
+  pollTimer = setInterval(fetchUnreadCount, 30000)
+
+  document.addEventListener('click', handleClickOutside)
 })
 
 onUnmounted(() => {
   if (timer) clearInterval(timer)
+  if (pollTimer) clearInterval(pollTimer)
+  document.removeEventListener('click', handleClickOutside)
 })
 </script>
+
+<style scoped>
+.dropdown-enter-active,
+.dropdown-leave-active {
+  transition: all 0.2s ease;
+}
+.dropdown-enter-from,
+.dropdown-leave-to {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.95);
+}
+</style>

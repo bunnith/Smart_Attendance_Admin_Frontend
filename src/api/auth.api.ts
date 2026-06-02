@@ -55,10 +55,16 @@ export interface TwoFactorRecoveryCodesResponse {
   message?: string
 }
 
+export interface RefreshTokenResponse {
+  token: string
+  expires_at: string
+}
+
 export const authAPI = {
   login: (payload: LoginPayload) => api.post<AuthResponse>('/login', payload),
   logout: () => api.post('/logout'),
   me: () => api.get<UserData>('/me'),
+  refreshToken: () => api.post<RefreshTokenResponse>('/auth/refresh'),
 
   // Two-Factor Authentication — Challenge (login flow)
   twoFactorChallenge: (payload: TwoFactorChallengePayload) =>

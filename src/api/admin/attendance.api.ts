@@ -17,6 +17,10 @@ export interface AttendanceRecord {
   status: 'present' | 'late' | 'absent'
   hours_worked: string | null
   notes: string | null
+  late_by_minutes?: number | null
+  late_reason?: string | null
+  early_by_minutes?: number | null
+  early_checkout_reason?: string | null
   scheduled_start: string | null
   scheduled_end: string | null
 }
@@ -36,12 +40,9 @@ export interface RecordsParams {
 }
 
 export const attendanceAPI = {
-  // Used by TodaysAttendanceTab, AttendanceDashboardPage
-  // Returns: { date, summary: { total, present, late, absent }, employees: [...] }
   getToday: () =>
     api.get('/admin/attendance/today'),
 
-  //  FIX: AttendanceDashboard.vue calls getTodayAll() — was missing, caused crash
   // It is an alias for getToday(), both hit the same backend endpoint
   getTodayAll: () =>
     api.get('/admin/attendance/today'),
@@ -54,17 +55,15 @@ export const attendanceAPI = {
   getEmployeeSummary: (userId: number, params?: Record<string, any>) =>
     api.get(`/admin/attendance/employee/${userId}`, { params }),
 
-  // Used by all 5 tab components via useAttendanceTab composable
-  // Returns: { tab, from_date, to_date, total, per_page, page, last_page, records[] }
   getRecords: (params?: RecordsParams) =>
     api.get('/admin/attendance/records', { params }),
 
   // Admin manually records a check-in for an employee
   manualCheckIn: (payload: {
     user_id: number
-    check_in_time: string    // "HH:mm"
-    check_out_time?: string  // "HH:mm"
-    date?: string            // "YYYY-MM-DD"
+    check_in_time: string
+    check_out_time?: string
+    date?: string
     notes?: string
   }) => api.post('/admin/check-in/manual', payload),
 

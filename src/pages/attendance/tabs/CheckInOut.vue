@@ -34,11 +34,18 @@
           </select>
         </div>
         <div class="flex items-center gap-3">
-          <span class="flex items-center gap-1.5 text-xs font-medium text-emerald-400">
-            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Live
+          <span
+            class="flex items-center gap-1.5 text-xs font-medium"
+            :class="isConnected ? 'text-emerald-400' : 'text-amber-400'"
+          >
+            <span
+              class="w-2 h-2 rounded-full"
+              :class="isConnected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'"
+            ></span>
+            {{ isConnected ? 'Live' : 'Auto-refresh' }}
           </span>
           <button
-            @click="loadToday"
+            @click="loadToday()"
             class="px-3 py-1.5 rounded-lg bg-white/8 hover:bg-white/15 border border-white/10 text-xs font-medium transition"
           >
             Refresh
@@ -246,9 +253,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted } from 'vue'
+import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
 import { attendanceAPI } from '@/api/admin/attendance.api'
-import { employeeAPI, type Employee } from '@/api/admin/employees.api'
+import type { Employee } from '@/api/admin/employees.api'
+import { useAuthStore } from '@/stores/auth.store'
+import { startAttendanceRealtime } from '@/services/attendanceRealtime'
+import { getCachedEmployees } from '@/composables/useCachedAdminOptions'
+import {
+  getAttendanceTodayCache,
+  setAttendanceTodayCache,
+} from '@/composables/useAttendanceTodayCache'
 
 // Types
 interface CheckRecord {
@@ -273,9 +287,15 @@ const errorMsg = ref('')
 const successMsg = ref('')
 const submitting = ref(false)
 const showManualModal = ref(false)
+const isConnected = ref(false)
+
+const authStore = useAuthStore()
 
 const records = ref<CheckRecord[]>([])
 const employees = ref<Employee[]>([])
+
+let stopRealtime: (() => void) | null = null
+let refreshTimer: ReturnType<typeof setTimeout> | null = null
 
 const manualForm = reactive({
   user_id: '' as number | '',
@@ -317,42 +337,76 @@ function closeModal() {
   })
   Object.keys(formErrors).forEach((k) => delete formErrors[k])
 }
+function mapTodayRecords(list: any[]): CheckRecord[] {
+  return list.map((e: any) => ({
+    id: e.record_id ?? e.attendance_id ?? null,
+    user_id: e.id,
+    employee_name: e.name ?? '—',
+    department: e.department ?? '—',
+    check_in: e.check_in_time ?? '',
+    check_out: e.check_out_time ?? '',
+    status: e.status ?? 'absent',
+    duration: e.hours_worked ?? '',
+  }))
+}
 
-// Load today's attendance
-// Backend todayAll() returns { date, summary, employees: [...] }
-// Each employee item: { id (user id), name, department, status,
-//                       check_in_time, check_out_time, check_in_method, hours_worked }
-async function loadToday() {
-  loading.value = true
+function applyTodayCache() {
+  const cached = getAttendanceTodayCache()
+  if (!cached) return false
+
+  records.value = mapTodayRecords(cached.records)
+  return true
+}
+
+async function loadToday(options: { preferCache?: boolean; background?: boolean } = {}) {
+  if (loading.value) {
+    return
+  }
+
+  const hasCache = options.preferCache ? applyTodayCache() : false
+  const showLoading = !options.background && !hasCache
+  if (showLoading) {
+    loading.value = true
+  }
   errorMsg.value = ''
   try {
     const res = await attendanceAPI.getToday()
     const data = res.data?.data ?? res.data ?? {}
 
-    // The employees array from todayAll() uses the user's id, not a record id.
-    // We track user_id separately so manualCheckOut sends the right payload.
     const list = data.employees ?? data.attendances ?? (Array.isArray(data) ? data : [])
 
-    records.value = list.map((e: any) => ({
-      id: e.record_id ?? null, // attendance record id (may not exist for absent)
-      user_id: e.id, // always the USER id — used for checkout
-      employee_name: e.name ?? '—',
-      department: e.department ?? '—',
-      check_in: e.check_in_time ?? '',
-      check_out: e.check_out_time ?? '',
-      status: e.status ?? 'absent',
-      duration: e.hours_worked ?? '',
-    }))
+    records.value = mapTodayRecords(list)
+    setAttendanceTodayCache({
+      records: list,
+      summary: {
+        total: data.summary?.total ?? list.length,
+        present: data.summary?.present ?? list.filter((e: any) => e.status === 'present').length,
+        late: data.summary?.late ?? list.filter((e: any) => e.status === 'late').length,
+        absent: data.summary?.absent ?? list.filter((e: any) => e.status === 'absent').length,
+      },
+    })
   } catch {
-    errorMsg.value = "Failed to load today's attendance."
+    if (!hasCache) {
+      records.value = []
+      errorMsg.value = "Failed to load today's attendance."
+    }
   } finally {
-    loading.value = false
+    if (showLoading) {
+      loading.value = false
+    }
   }
 }
 
-//  Quick checkout
-// manualCheckOut payload: { user_id: number, notes?: string }
-// Backend returns: { message, checkout_time, record }
+function queueReload() {
+  if (refreshTimer) {
+    clearTimeout(refreshTimer)
+  }
+
+  refreshTimer = setTimeout(() => {
+    void loadToday({ background: true })
+  }, 250)
+}
+
 async function quickCheckOut(record: CheckRecord) {
   checkingOut.value = record.user_id
   errorMsg.value = ''
@@ -414,12 +468,32 @@ async function submitManual() {
 
 // Mount
 onMounted(async () => {
-  loadToday()
+  await loadToday({ preferCache: true })
   try {
-    const res = await employeeAPI.getAll({ per_page: 200 })
-    employees.value = res.data?.data ?? res.data ?? []
+    employees.value = await getCachedEmployees()
   } catch {
     employees.value = []
+  }
+
+  stopRealtime = startAttendanceRealtime({
+    companyId: authStore.user?.company_id,
+    onCheckIn: queueReload,
+    onCheckOut: queueReload,
+    onFallbackTick: () => loadToday({ background: true }),
+    onConnectionChange: (connected) => {
+      isConnected.value = connected
+    },
+    runFallbackImmediately: false,
+  })
+})
+
+onUnmounted(() => {
+  stopRealtime?.()
+  stopRealtime = null
+
+  if (refreshTimer) {
+    clearTimeout(refreshTimer)
+    refreshTimer = null
   }
 })
 </script>
