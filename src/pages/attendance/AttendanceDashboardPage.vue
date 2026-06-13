@@ -154,19 +154,30 @@
         <div class="glass-card rounded-2xl p-5">
           <h2 class="font-semibold mb-4">Department Breakdown</h2>
           <div v-if="insights.by_department?.length" class="space-y-3">
-            <div
-              v-for="dept in insights.by_department"
-              :key="dept.department"
-              class="flex items-center justify-between"
-            >
-              <span class="text-sm">{{ dept.department }}</span>
+            <div v-for="dept in insights.by_department" :key="dept.department" class="space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-medium">{{ dept.department }}</span>
+                <span class="text-xs opacity-50">{{ dept.total_employees }} employees</span>
+              </div>
               <div class="flex gap-3 text-xs">
                 <span class="text-green-400">{{ dept.present_count }} present</span>
                 <span class="text-yellow-400">{{ dept.late_count }} late</span>
+                <span class="text-red-400">{{ dept.absent_count }} absent</span>
+              </div>
+              <div class="w-full bg-white/5 rounded-full h-1.5 overflow-hidden">
+                <div
+                  class="h-full bg-green-500/60 rounded-full transition-all"
+                  :style="{
+                    width:
+                      dept.total_employees > 0
+                        ? (dept.present_count / dept.total_employees) * 100 + '%'
+                        : '0%',
+                  }"
+                ></div>
               </div>
             </div>
           </div>
-          <p v-else class="text-sm opacity-40 text-center py-4">No data</p>
+          <p v-else class="text-sm opacity-40 text-center py-4">No departments found</p>
         </div>
       </div>
 

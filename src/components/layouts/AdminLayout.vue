@@ -400,11 +400,7 @@
                 <span
                   v-show="sidebarOpen"
                   class="font-medium whitespace-nowrap"
-                  :class="
-                    isRouteActive(item.to)
-                      ? ''
-                      : 'opacity-70 group-hover:opacity-100'
-                  "
+                  :class="isRouteActive(item.to) ? '' : 'opacity-70 group-hover:opacity-100'"
                   style="font-size: 15px"
                   >{{ item.label }}</span
                 >
